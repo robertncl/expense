@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { normalizeDigits, parseAmount } from './i18n';
 import { CategoryPicker, PrimaryButton, SecondaryButton, SheetHeader } from './controls';
+import { maxLength } from './model';
 import { cycles } from './subscriptions';
 import { addDays, isISODate } from './dates';
 
@@ -91,6 +92,7 @@ export default function SubscriptionSheet({
                 placeholderTextColor={t.ink3}
                 value={amount}
                 onChangeText={setAmount}
+                maxLength={maxLength.amount}
                 keyboardType="decimal-pad"
                 autoFocus={!editing}
               />
@@ -103,6 +105,7 @@ export default function SubscriptionSheet({
               placeholderTextColor={t.ink3}
               value={name}
               onChangeText={setName}
+              maxLength={maxLength.text}
             />
 
             <Text style={styles.fieldLabel}>{s.billingCycle}</Text>
@@ -132,6 +135,7 @@ export default function SubscriptionSheet({
               placeholderTextColor={t.ink3}
               value={startDate}
               onChangeText={setStartDate}
+              maxLength={maxLength.date}
             />
             <Text style={styles.fieldNote}>{editing ? s.futureChangesNote : s.subscriptionNote}</Text>
 

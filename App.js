@@ -33,7 +33,7 @@ import {
   parseAmount,
   allowsLetterSpacing,
 } from './i18n';
-import { categories } from './model';
+import { categories, maxLength } from './model';
 import { themes, makeStyles } from './theme';
 import { isISODate, localToday } from './dates';
 import { postCharges } from './subscriptions';
@@ -286,6 +286,7 @@ export default function App() {
                   placeholderTextColor={t.ink3}
                   value={amount}
                   onChangeText={setAmount}
+                  maxLength={maxLength.amount}
                   keyboardType="decimal-pad"
                   autoFocus={editId === null}
                 />
@@ -298,6 +299,7 @@ export default function App() {
                 placeholderTextColor={t.ink3}
                 value={desc}
                 onChangeText={setDesc}
+                maxLength={maxLength.text}
               />
 
               <Text style={styles.fieldLabel}>{s.date}</Text>
@@ -307,6 +309,7 @@ export default function App() {
                 placeholderTextColor={t.ink3}
                 value={date}
                 onChangeText={setDate}
+                maxLength={maxLength.date}
               />
 
               <CategoryPicker value={category} onChange={setCategory} ui={ui} />
