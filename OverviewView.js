@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Text, View, TextInput, ScrollView, Pressable } from 'react-native';
 import { normalizeDigits } from './i18n';
-import { categories } from './model';
+import { categories, maxLength } from './model';
 import { categoryShade } from './theme';
 import { CloseIcon, RepeatIcon } from './icons';
 import { Stat } from './controls';
@@ -136,6 +136,7 @@ export default function OverviewView({ expenses, onEdit, ui: { s, fmt, styles, t
                 placeholderTextColor={t.ink3}
                 value={filterDate}
                 onChangeText={setFilterDate}
+                maxLength={maxLength.date}
                 accessibilityLabelledBy="date-filter-label"
                 accessibilityLabel={s.filterDate}
               />
