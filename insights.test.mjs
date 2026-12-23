@@ -1,9 +1,28 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { monthlyHistory, dailyRate, projectMonth } from './insights.js';
+import { filterExpenses, summarize, monthlyHistory, dailyRate, projectMonth } from './insights.js';
 import { sanitizeState } from './model.js';
 
 const exp = (date, amount, extra = {}) => ({ id: `${date}-${amount}`, desc: 'x', amount, category: 'Food', date, ...extra });
+
+test('filterExpenses filters, sorts newest first and leaves its input alone', () => {
+  const list = [exp('2026-10-01', 1), exp('2026-10-03', 2, { category: 'Bills' }), exp('2026-10-02', 3), exp('2026-10-03', 4)];
+  const before = [...list];
+  assert.deepEqual(filterExpenses(list, 'All', '').map(e => e.amount), [2, 4, 3, 1]);
+  assert.deepEqual(filterExpenses(list, 'Food', '').map(e => e.amount), [4, 3, 1]);
+  assert.deepEqual(filterExpenses(list, 'Food', '2026-10-03').map(e => e.amount), [4]);
+  assert.deepEqual(list, before);
+});
+
+test('summarize totals by category and keeps the last days with spending', () => {
+  assert.deepEqual(summarize([], 7), { total: 0, byCategory: {}, trend: [] });
+  const list = [exp('2026-10-03', 5), exp('2026-10-01', 1, { category: 'Bills' }), exp('2026-10-03', 2), exp('2026-09-01', 4)];
+  assert.deepEqual(summarize(list, 2), {
+    total: 12,
+    byCategory: { Food: 11, Bills: 1 },
+    trend: [{ date: '2026-10-01', total: 1 }, { date: '2026-10-03', total: 7 }],
+  });
+});
 
 test('monthlyHistory groups by month and category, oldest first, without planned expenses', () => {
   const rows = monthlyHistory(

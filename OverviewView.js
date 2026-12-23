@@ -1,37 +1,21 @@
-import React, { useState } from 'react';
+import React, { memo, useMemo } from 'react';
 import { Text, View, TextInput, ScrollView, Pressable } from 'react-native';
-import { normalizeDigits } from './i18n';
 import { categories, maxLength } from './model';
 import { categoryShade } from './theme';
+import { summarize } from './insights';
 import { CloseIcon, RepeatIcon } from './icons';
 import { Stat } from './controls';
 
 const TREND_DAYS = 7;
 
-export default function OverviewView({ expenses, onEdit, ui: { s, fmt, styles, t, wide } }) {
-  const [filterCat, setFilterCat] = useState('All');
-  const [filterDate, setFilterDate] = useState('');
-
-  const isoFilterDate = normalizeDigits(filterDate);
-  const filteredExpenses = expenses
-    .filter(exp => (filterCat === 'All' || exp.category === filterCat) && (!isoFilterDate || exp.date === isoFilterDate))
-    .sort((a, b) => b.date.localeCompare(a.date));
-
-  const totalSpent = expenses.reduce((sum, e) => sum + e.amount, 0);
+// Everything above the expense rows, which App renders in its list. `filter` is { category, date }.
+function OverviewView({ expenses, filter, onFilter, hasRows, ui: { s, fmt, styles, t, wide } }) {
+  // The last days with spending, each a bar; the highest is the one takeaway, in blue.
+  const { total: totalSpent, byCategory, trend } = useMemo(() => summarize(expenses, TREND_DAYS), [expenses]);
   const categoryTotals = categories
-    .map(cat => ({
-      ...cat,
-      amount: expenses.filter(e => e.category === cat.name).reduce((sum, e) => sum + e.amount, 0),
-    }))
+    .map(c => ({ ...c, amount: byCategory[c.name] ?? 0 }))
     .filter(c => c.amount > 0)
     .sort((a, b) => b.amount - a.amount);
-
-  // The last days with spending, each a bar; the highest is the one takeaway, in blue.
-  const dateTotals = {};
-  expenses.forEach(e => {
-    dateTotals[e.date] = (dateTotals[e.date] || 0) + e.amount;
-  });
-  const trend = Object.keys(dateTotals).sort().slice(-TREND_DAYS).map(date => ({ date, total: dateTotals[date] }));
   const trendMax = Math.max(0, ...trend.map(d => d.total));
   const peak = trend.find(d => d.total === trendMax)?.date;
   const barHeight = wide ? 200 : 120;
@@ -124,7 +108,7 @@ export default function OverviewView({ expenses, onEdit, ui: { s, fmt, styles, t
         </View>
       </View>
 
-      <View style={styles.section}>
+      <View style={[styles.section, { marginBottom: 0 }]}>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle} accessibilityRole="header">{s.transactions}</Text>
           <View style={styles.fieldBox}>
@@ -134,15 +118,15 @@ export default function OverviewView({ expenses, onEdit, ui: { s, fmt, styles, t
                 style={styles.dateFilterInput}
                 placeholder="YYYY-MM-DD"
                 placeholderTextColor={t.ink3}
-                value={filterDate}
-                onChangeText={setFilterDate}
+                value={filter.date}
+                onChangeText={date => onFilter({ ...filter, date })}
                 maxLength={maxLength.date}
                 accessibilityLabelledBy="date-filter-label"
                 accessibilityLabel={s.filterDate}
               />
-              {filterDate ? (
+              {filter.date ? (
                 <Pressable
-                  onPress={() => setFilterDate('')}
+                  onPress={() => onFilter({ ...filter, date: '' })}
                   style={styles.clearBtn}
                   accessibilityRole="button"
                   accessibilityLabel={s.all}
@@ -161,11 +145,11 @@ export default function OverviewView({ expenses, onEdit, ui: { s, fmt, styles, t
           style={{ marginTop: wide ? 24 : 16 }}
         >
           {['All', ...categories.map(c => c.name)].map(name => {
-            const active = filterCat === name;
+            const active = filter.category === name;
             return (
               <Pressable
                 key={name}
-                onPress={() => setFilterCat(name)}
+                onPress={() => onFilter({ ...filter, category: name })}
                 style={[styles.chip, active && styles.chipActive]}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
@@ -178,12 +162,7 @@ export default function OverviewView({ expenses, onEdit, ui: { s, fmt, styles, t
           })}
         </ScrollView>
 
-        {filteredExpenses.length === 0 ? (
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyTitle}>{s.noExpenses}</Text>
-            <Text style={styles.emptyText}>{s.tapToAdd}</Text>
-          </View>
-        ) : (
+        {hasRows ? (
           <>
             {wide ? (
               <View style={styles.listHead}>
@@ -193,34 +172,35 @@ export default function OverviewView({ expenses, onEdit, ui: { s, fmt, styles, t
                 <Text style={styles.listHeadText}>{s.spent}</Text>
               </View>
             ) : null}
-            <View style={[styles.list, wide && { marginTop: 0 }]}>
-              {filteredExpenses.map(item => (
-                <Pressable
-                  key={item.id}
-                  onPress={() => onEdit(item)}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.expenseItem, pressed && styles.expenseItemPressed]}
-                >
-                  {wide ? <Text style={styles.colDate}>{fmt.rowDate(item.date)}</Text> : null}
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Text style={[styles.expenseDesc, { flexShrink: 1 }]} numberOfLines={1}>{item.desc}</Text>
-                      {item.subscriptionId ? <RepeatIcon color={t.ink3} size={16} /> : null}
-                    </View>
-                    {wide ? null : (
-                      <Text style={styles.expenseMeta}>
-                        {s.categories[item.category]} · {fmt.rowDate(item.date)}
-                      </Text>
-                    )}
-                  </View>
-                  {wide ? <Text style={styles.colCategory}>{s.categories[item.category]}</Text> : null}
-                  <Text style={styles.expenseAmount}>{fmt.money(-item.amount)}</Text>
-                </Pressable>
-              ))}
-            </View>
+            <View style={[styles.list, wide && { marginTop: 0 }]} />
           </>
-        )}
+        ) : null}
       </View>
     </>
   );
 }
+
+export default memo(OverviewView);
+
+export const ExpenseRow = memo(({ item, onEdit, ui: { s, fmt, styles, t, wide } }) => (
+  <Pressable
+    onPress={() => onEdit(item)}
+    accessibilityRole="button"
+    style={({ pressed }) => [styles.expenseItem, pressed && styles.expenseItemPressed]}
+  >
+    {wide ? <Text style={styles.colDate}>{fmt.rowDate(item.date)}</Text> : null}
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text style={[styles.expenseDesc, { flexShrink: 1 }]} numberOfLines={1}>{item.desc}</Text>
+        {item.subscriptionId ? <RepeatIcon color={t.ink3} size={16} /> : null}
+      </View>
+      {wide ? null : (
+        <Text style={styles.expenseMeta}>
+          {s.categories[item.category]} · {fmt.rowDate(item.date)}
+        </Text>
+      )}
+    </View>
+    {wide ? <Text style={styles.colCategory}>{s.categories[item.category]}</Text> : null}
+    <Text style={styles.expenseAmount}>{fmt.money(-item.amount)}</Text>
+  </Pressable>
+));

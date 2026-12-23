@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { memo, useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { categories } from './model';
 import { categoryShade } from './theme';
@@ -10,7 +10,7 @@ const PAST_MONTHS = 5;
 const FUTURE_MONTHS = 2;
 const HISTORY_MONTHS = 12;
 
-export default function HistoryView({ expenses, subscriptions, today, ui: { s, fmt, styles, t, wide } }) {
+function HistoryView({ expenses, subscriptions, today, ui: { s, fmt, styles, t, wide } }) {
   const current = monthOf(today);
   const barHeight = wide ? 240 : 110;
 
@@ -169,6 +169,8 @@ export default function HistoryView({ expenses, subscriptions, today, ui: { s, f
     </>
   );
 }
+
+export default memo(HistoryView);
 
 const MiniBar = ({ row, styles, t, style }) => (
   <View style={[styles.miniBar, style]}>
