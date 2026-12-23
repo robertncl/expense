@@ -98,6 +98,7 @@ export default function SubscriptionSheet({
                 placeholderTextColor={t.ink3}
                 value={amount}
                 onChangeText={setAmount}
+                accessibilityLabel={s.amount}
                 maxLength={maxLength.amount}
                 keyboardType="decimal-pad"
                 autoFocus={!editing}
@@ -111,6 +112,7 @@ export default function SubscriptionSheet({
               placeholderTextColor={t.ink3}
               value={name}
               onChangeText={setName}
+              accessibilityLabel={s.name}
               maxLength={maxLength.text}
             />
 
@@ -141,6 +143,7 @@ export default function SubscriptionSheet({
               placeholderTextColor={t.ink3}
               value={startDate}
               onChangeText={setStartDate}
+              accessibilityLabel={s.firstCharge}
               maxLength={maxLength.date}
             />
             <Text style={styles.fieldNote}>{editing ? s.futureChangesNote : s.subscriptionNote}</Text>

@@ -7,6 +7,7 @@ import {
   Text,
   View,
   FlatList,
+  Platform,
   ScrollView,
   Modal,
   Pressable,
@@ -111,6 +112,17 @@ export default function App() {
     if (!loaded || !writable.current) return;
     saveState({ expenses, subscriptions, lang: pickedLang }).catch(e => console.warn('Could not save data', e));
   }, [loaded, expenses, subscriptions, pickedLang]);
+
+  // On web, match the page around the app to it: language for screen readers, tab title,
+  // and colors for scrollbars and overscroll.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    document.title = s.expenses;
+    const { documentElement: root, body } = document;
+    root.lang = lang;
+    root.style.colorScheme = scheme === 'dark' ? 'dark' : 'light';
+    body.style.backgroundColor = t.paper;
+  }, [lang, s, scheme, t]);
 
   // Add subscription charges as they come due.
   useEffect(() => {

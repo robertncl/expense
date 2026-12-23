@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { categories } from './model';
 import { CloseIcon } from './icons';
 
@@ -67,5 +67,22 @@ export const Stat = ({ styles, label, value }) => (
   <View style={styles.statRow}>
     <Text style={styles.statLabel}>{label}</Text>
     <Text style={styles.statValue}>{value}</Text>
+  </View>
+);
+
+// The headline number of a view, sized so it always shows in full.
+export const Figure = ({ value, ui: { styles, wide } }) => {
+  const { width } = useWindowDimensions();
+  // Wide layouts give it two thirds of the page, next to the stats.
+  const room = wide ? ((Math.min(width, 1344) - 64 - 24) * 2) / 3 : width - 40;
+  return (
+    <Text style={[styles.figure, styles.figureSize(value, room)]} adjustsFontSizeToFit numberOfLines={1}>{value}</Text>
+  );
+};
+
+// The value above a chart bar.
+export const BarValue = ({ value, highlight, ui: { styles } }) => (
+  <View style={styles.barValueBox}>
+    <Text style={[styles.barValue, highlight && styles.barValueHighlight]} numberOfLines={1}>{value}</Text>
   </View>
 );
