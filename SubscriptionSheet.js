@@ -69,11 +69,17 @@ export default function SubscriptionSheet({
     });
   };
 
-  const confirmDelete = () =>
+  const confirmDelete = () => {
+    // react-native-web's Alert does nothing, so ask with the browser's own dialog there.
+    if (Platform.OS === 'web') {
+      if (window.confirm(`${s.deleteSubscription}\n\n${s.deleteChargesConfirm}`)) onDelete(subscription.id);
+      return;
+    }
     Alert.alert(s.deleteSubscription, s.deleteChargesConfirm, [
       { text: s.cancel, style: 'cancel' },
       { text: s.delete, style: 'destructive', onPress: () => onDelete(subscription.id) },
     ]);
+  };
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
