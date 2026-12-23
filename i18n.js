@@ -835,6 +835,19 @@ export const makeFormatters = lang => {
   const percent = new Intl.NumberFormat(lang, { style: 'percent' });
   const signedPercent = new Intl.NumberFormat(lang, { style: 'percent', signDisplay: 'exceptZero' });
   const input = amountInput(lang);
+  // Building a date formatter is slow, and toLocaleDateString builds one per call: make each
+  // once, when first used.
+  const dateFormat = options => {
+    let f;
+    return d => (f ??= new Intl.DateTimeFormat(lang, options)).format(d);
+  };
+  const longDate = dateFormat({ weekday: 'long', month: 'long', day: 'numeric' });
+  const shortDate = dateFormat({ month: 'short', day: 'numeric' });
+  const rowDate = dateFormat({ weekday: 'short', month: 'short', day: 'numeric' });
+  const weekday = dateFormat({ weekday: 'short' });
+  const day = dateFormat({ day: 'numeric' });
+  const shortMonth = dateFormat({ month: 'short' });
+  const monthYear = dateFormat({ month: 'long', year: 'numeric' });
   // Engines without formatToParts fall back to the ISO code as the symbol.
   const symbol = money.formatToParts?.(0).find(p => p.type === 'currency')?.value ?? currency;
   return {
@@ -845,12 +858,12 @@ export const makeFormatters = lang => {
     currencySymbol: symbol,
     decimal: input.decimal,
     amountInput: input.format,
-    longDate: d => d.toLocaleDateString(lang, { weekday: 'long', month: 'long', day: 'numeric' }),
-    shortDate: iso => toLocalDate(iso).toLocaleDateString(lang, { month: 'short', day: 'numeric' }),
-    rowDate: iso => toLocalDate(iso).toLocaleDateString(lang, { weekday: 'short', month: 'short', day: 'numeric' }),
-    weekday: iso => toLocalDate(iso).toLocaleDateString(lang, { weekday: 'short' }),
-    day: iso => toLocalDate(iso).toLocaleDateString(lang, { day: 'numeric' }),
-    shortMonth: ym => toLocalDate(`${ym}-15`).toLocaleDateString(lang, { month: 'short' }),
-    monthYear: ym => toLocalDate(`${ym}-15`).toLocaleDateString(lang, { month: 'long', year: 'numeric' }),
+    longDate,
+    shortDate: iso => shortDate(toLocalDate(iso)),
+    rowDate: iso => rowDate(toLocalDate(iso)),
+    weekday: iso => weekday(toLocalDate(iso)),
+    day: iso => day(toLocalDate(iso)),
+    shortMonth: ym => shortMonth(toLocalDate(`${ym}-15`)),
+    monthYear: ym => monthYear(toLocalDate(`${ym}-15`)),
   };
 };

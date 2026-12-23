@@ -37,7 +37,8 @@ npm test
 ```
 assets/           # App icons and images
 .github/workflows/ # CI pipeline for Expo builds
-App.js            # App shell: saved state, tabs, expense and language sheets
+App.js            # App shell: saved state, tabs, language sheet
+ExpenseSheet.js   # Expense editor
 OverviewView.js   # Totals, category breakdown, trend and transactions
 HistoryView.js    # Monthly history and projection
 SubscriptionsView.js, SubscriptionSheet.js # Subscription list and editor
