@@ -4,12 +4,13 @@ import { categories, maxLength } from './model';
 import { categoryShade } from './theme';
 import { summarize } from './insights';
 import { CloseIcon, RepeatIcon } from './icons';
-import { Stat } from './controls';
+import { BarValue, Figure, Stat } from './controls';
 
 const TREND_DAYS = 7;
 
 // Everything above the expense rows, which App renders in its list. `filter` is { category, date }.
-function OverviewView({ expenses, filter, onFilter, hasRows, ui: { s, fmt, styles, t, wide } }) {
+function OverviewView({ expenses, filter, onFilter, hasRows, ui }) {
+  const { s, fmt, styles, t, wide } = ui;
   // The last days with spending, each a bar; the highest is the one takeaway, in blue.
   const { total: totalSpent, byCategory, trend } = useMemo(() => summarize(expenses, TREND_DAYS), [expenses]);
   const categoryTotals = categories
@@ -25,7 +26,7 @@ function OverviewView({ expenses, filter, onFilter, hasRows, ui: { s, fmt, style
       <View style={styles.hero}>
         <View style={styles.heroMain}>
           <Text style={styles.heroLabel}>{s.totalSpent}</Text>
-          <Text style={styles.figure} adjustsFontSizeToFit numberOfLines={1}>{fmt.money(totalSpent)}</Text>
+          <Figure value={fmt.money(totalSpent)} ui={ui} />
         </View>
         <View style={styles.stats}>
           <Stat styles={styles} label={s.transactions} value={fmt.number(expenses.length)} />
@@ -85,9 +86,7 @@ function OverviewView({ expenses, filter, onFilter, hasRows, ui: { s, fmt, style
                     <View key={d.date} style={styles.barCol}>
                       {/* Narrow bars only have room to label the peak. */}
                       {wide || top ? (
-                        <Text style={[styles.barValue, top && styles.barValueHighlight, !wide && { marginHorizontal: -16 }]} numberOfLines={1}>
-                          {fmt.money(d.total)}
-                        </Text>
+                        <BarValue value={fmt.money(d.total)} highlight={top} ui={ui} />
                       ) : null}
                       <View style={[styles.bar, top && styles.barHighlight, { height: Math.max(2, (barHeight * d.total) / trendMax) }]} />
                     </View>
@@ -96,7 +95,7 @@ function OverviewView({ expenses, filter, onFilter, hasRows, ui: { s, fmt, style
               </View>
               <View style={styles.barLabels}>
                 {trend.map(d => (
-                  <Text key={d.date} style={[styles.barLabel, d.date === peak && styles.barLabelCurrent]} numberOfLines={1}>
+                  <Text key={d.date} style={[styles.barLabel, d.date === peak && styles.barLabelCurrent]} numberOfLines={2}>
                     {fmt.shortDate(d.date)}
                   </Text>
                 ))}
@@ -169,7 +168,7 @@ function OverviewView({ expenses, filter, onFilter, hasRows, ui: { s, fmt, style
                 <Text style={[styles.listHeadText, { width: 120 }]}>{s.date}</Text>
                 <Text style={[styles.listHeadText, { flex: 1 }]}>{s.description}</Text>
                 <Text style={[styles.listHeadText, { width: 180 }]}>{s.category}</Text>
-                <Text style={styles.listHeadText}>{s.spent}</Text>
+                <Text style={[styles.listHeadText, styles.colAmount]}>{s.spent}</Text>
               </View>
             ) : null}
             <View style={[styles.list, wide && { marginTop: 0 }]} />
@@ -201,6 +200,6 @@ export const ExpenseRow = memo(({ item, onEdit, ui: { s, fmt, styles, t, wide } 
       )}
     </View>
     {wide ? <Text style={styles.colCategory}>{s.categories[item.category]}</Text> : null}
-    <Text style={styles.expenseAmount}>{fmt.money(-item.amount)}</Text>
+    <Text style={[styles.expenseAmount, styles.colAmount]}>{fmt.money(-item.amount)}</Text>
   </Pressable>
 ));

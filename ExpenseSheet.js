@@ -64,6 +64,7 @@ export default function ExpenseSheet({ visible, expense, today, onSave, onDelete
                 placeholderTextColor={t.ink3}
                 value={amount}
                 onChangeText={setAmount}
+                accessibilityLabel={s.amount}
                 maxLength={maxLength.amount}
                 keyboardType="decimal-pad"
                 autoFocus={!editing}
@@ -77,6 +78,7 @@ export default function ExpenseSheet({ visible, expense, today, onSave, onDelete
               placeholderTextColor={t.ink3}
               value={desc}
               onChangeText={setDesc}
+              accessibilityLabel={s.description}
               maxLength={maxLength.text}
             />
 
@@ -87,6 +89,7 @@ export default function ExpenseSheet({ visible, expense, today, onSave, onDelete
               placeholderTextColor={t.ink3}
               value={date}
               onChangeText={setDate}
+              accessibilityLabel={s.date}
               maxLength={maxLength.date}
             />
 

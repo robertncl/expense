@@ -2,9 +2,10 @@ import React, { memo } from 'react';
 import { Text, View, Pressable } from 'react-native';
 import { addDays } from './dates';
 import { monthlyCost, nextCharge } from './subscriptions';
-import { Stat } from './controls';
+import { Figure, Stat } from './controls';
 
-function SubscriptionsView({ subscriptions, today, onEdit, ui: { s, fmt, styles } }) {
+function SubscriptionsView({ subscriptions, today, onEdit, ui }) {
+  const { s, fmt, styles } = ui;
   const monthly = subscriptions.reduce((sum, sub) => sum + monthlyCost(sub), 0);
   const upcoming = subscriptions
     .map(sub => ({ sub, next: nextCharge(sub, today) }))
@@ -17,7 +18,7 @@ function SubscriptionsView({ subscriptions, today, onEdit, ui: { s, fmt, styles 
       <View style={styles.hero}>
         <View style={styles.heroMain}>
           <Text style={styles.heroLabel}>{s.monthlyCost}</Text>
-          <Text style={styles.figure} adjustsFontSizeToFit numberOfLines={1}>{fmt.money(monthly)}</Text>
+          <Figure value={fmt.money(monthly)} ui={ui} />
         </View>
         <View style={styles.stats}>
           <Stat styles={styles} label={s.activeSubscriptions} value={fmt.number(subscriptions.length)} />

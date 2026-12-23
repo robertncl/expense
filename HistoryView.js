@@ -4,13 +4,14 @@ import { categories } from './model';
 import { categoryShade } from './theme';
 import { addMonths, monthOf } from './dates';
 import { dailyRate, monthlyHistory, projectMonth } from './insights';
-import { Stat } from './controls';
+import { BarValue, Figure, Stat } from './controls';
 
 const PAST_MONTHS = 5;
 const FUTURE_MONTHS = 2;
 const HISTORY_MONTHS = 12;
 
-function HistoryView({ expenses, subscriptions, today, ui: { s, fmt, styles, t, wide } }) {
+function HistoryView({ expenses, subscriptions, today, ui }) {
+  const { s, fmt, styles, t, wide } = ui;
   const current = monthOf(today);
   const barHeight = wide ? 240 : 110;
 
@@ -49,7 +50,7 @@ function HistoryView({ expenses, subscriptions, today, ui: { s, fmt, styles, t, 
       <View style={styles.hero}>
         <View style={styles.heroMain}>
           <Text style={styles.heroLabel}>{s.projectedMonthEnd}</Text>
-          <Text style={styles.figure} adjustsFontSizeToFit numberOfLines={1}>{fmt.money(thisMonth.total)}</Text>
+          <Figure value={fmt.money(thisMonth.total)} ui={ui} />
           {thisMonth.total > 0 ? (
             <View style={styles.progressTrack}>
               {thisMonth.spent > 0 ? <View style={[styles.progressSpent, { flex: thisMonth.spent }]} /> : null}
@@ -95,14 +96,7 @@ function HistoryView({ expenses, subscriptions, today, ui: { s, fmt, styles, t, 
               return (
                 <View key={b.month} style={styles.barCol}>
                   {/* Narrow bars only have room to label the current month. */}
-                  {wide || now ? (
-                    <Text
-                      style={[styles.barValue, now && styles.barValueHighlight, !wide && { marginHorizontal: -16, textAlign: 'center' }]}
-                      numberOfLines={1}
-                    >
-                      {fmt.money(b.total)}
-                    </Text>
-                  ) : null}
+                  {wide || now ? <BarValue value={fmt.money(b.total)} highlight={now} ui={ui} /> : null}
                   {b.total > 0 ? (
                     <>
                       {projected > 0 ? (

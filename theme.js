@@ -72,7 +72,15 @@ export const makeStyles = (t, { rtl, letterSpacing, wide, fonts }) => {
     gap: 8,
   };
 
-  return StyleSheet.create({
+  // Size of a headline figure that fits `text` in `room` px, at about 0.6em per character.
+  // adjustsFontSizeToFit does nothing on web, where a long total would lose digits to an ellipsis.
+  const figureSize = (text, room) => {
+    const chars = text.replace(/[\u200e\u200f\u061c]/g, '').length;
+    const size = Math.min(wide ? 96 : 56, Math.floor(room / (chars * 0.6)));
+    return { fontSize: size, lineHeight: Math.round(size * 0.96), letterSpacing: track(size * -0.04) };
+  };
+
+  const styles = StyleSheet.create({
     screen: { flex: 1, backgroundColor: t.paper, direction: rtl ? 'rtl' : 'ltr' },
     ltr: { direction: 'ltr' },
     topBar: { height: 8, backgroundColor: t.ink },
@@ -112,7 +120,7 @@ export const makeStyles = (t, { rtl, letterSpacing, wide, fonts }) => {
     section: { borderTopWidth: 2, borderTopColor: t.ink, paddingTop: wide ? 16 : 12, marginBottom: wide ? 64 : 32 },
     sectionTitle: { color: t.ink, fontSize: wide ? 28 : 20, lineHeight: wide ? 31 : 24, ...f(700), letterSpacing: track(wide ? -0.3 : 0) },
     sectionHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 },
-    caption: { color: t.ink2, fontSize: 14, lineHeight: 20, marginTop: 8 },
+    caption: { color: t.ink2, fontSize: 14, ...f(400), lineHeight: 20, marginTop: 8 },
     split: wide ? { flexDirection: 'row', gap: 24, alignItems: 'flex-start' } : {},
     splitMain: wide ? { flex: 7, minWidth: 0 } : {},
     splitSide: wide ? { flex: 5, minWidth: 0 } : {},
@@ -124,49 +132,48 @@ export const makeStyles = (t, { rtl, letterSpacing, wide, fonts }) => {
     heroLabel: label,
     figure: {
       color: t.ink,
-      fontSize: wide ? 96 : 56,
-      lineHeight: wide ? 90 : 54,
       ...f(700),
-      letterSpacing: track(wide ? -3.8 : -2.2),
       marginTop: wide ? 16 : 12,
       ...num,
     },
-    heroNote: { color: t.ink2, fontSize: 16, lineHeight: 24, marginTop: 24, maxWidth: 560 },
+    heroNote: { color: t.ink2, fontSize: 16, ...f(400), lineHeight: 24, marginTop: 24, maxWidth: 560 },
     stats: wide
       ? { flex: 1, minWidth: 0, borderTopWidth: 2, borderTopColor: t.ink }
       : { marginTop: 24, borderTopWidth: 1, borderTopColor: t.rule },
     statRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 16, paddingVertical: wide ? 16 : 10, borderBottomWidth: 1, borderBottomColor: t.rule },
-    statLabel: { color: t.ink2, fontSize: 14, lineHeight: 20, flexShrink: 1 },
+    statLabel: { color: t.ink2, fontSize: 14, ...f(400), lineHeight: 20, flexShrink: 1 },
     statValue: { color: t.ink, fontSize: wide ? 18 : 15, ...f(700), ...num },
-    note: { color: t.ink3, fontSize: 12, lineHeight: 17, marginTop: 12 },
+    note: { color: t.ink3, fontSize: 12, ...f(400), lineHeight: 17, marginTop: 12 },
 
     stackedBar: { flexDirection: 'row', height: wide ? 24 : 16, gap: 2, marginTop: wide ? 24 : 16, marginBottom: 12 },
     segment: { borderWidth: 1, borderColor: t.ink },
     breakdownRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: t.rule },
     swatch: { width: 12, height: 12, borderWidth: 1, borderColor: t.ink },
-    breakdownName: { color: t.ink, fontSize: 16, flex: 1 },
-    breakdownPct: { color: t.ink2, fontSize: 14, ...num },
+    breakdownName: { color: t.ink, fontSize: 16, ...f(400), flex: 1 },
+    breakdownPct: { color: t.ink2, fontSize: 14, ...f(400), ...num },
     // Aligns amounts to the trailing edge in both LTR and RTL.
     breakdownAmountBox: { minWidth: 88, alignItems: 'flex-end' },
     breakdownAmount: { color: t.ink, fontSize: 16, ...f(600), ...num },
 
-    barChart: { flexDirection: 'row', alignItems: 'flex-end', gap: wide ? 24 : 10, borderBottomWidth: 2, borderBottomColor: t.ink, marginTop: 24 },
+    barChart: { flexDirection: 'row', alignItems: 'flex-end', gap: wide ? 24 : 6, borderBottomWidth: 2, borderBottomColor: t.ink, marginTop: 24 },
     barCol: { flex: 1, minWidth: 0 },
-    barValue: { color: t.ink2, fontSize: wide ? 14 : 11, marginBottom: 6, ...num },
+    barValue: { color: t.ink2, fontSize: wide ? 14 : 11, ...f(400), marginBottom: 6, ...num },
+    // Lets a value be wider than its narrow bar, centered on it.
+    barValueBox: { marginHorizontal: wide ? -20 : -32, alignItems: 'center' },
     barValueHighlight: { color: t.blue, ...f(700) },
     bar: { backgroundColor: t.ink },
     barHighlight: { backgroundColor: t.blue },
     barProjected: { borderWidth: 2, borderBottomWidth: 0, borderStyle: 'dashed', borderColor: t.ink },
     barProjectedHighlight: { borderColor: t.blue },
     barStub: { height: 2, backgroundColor: t.rule },
-    barLabels: { flexDirection: 'row', gap: wide ? 24 : 10, marginTop: 8 },
-    barLabel: { flex: 1, minWidth: 0, color: t.ink3, fontSize: 12 },
+    barLabels: { flexDirection: 'row', gap: wide ? 24 : 6, marginTop: 8 },
+    barLabel: { flex: 1, minWidth: 0, marginHorizontal: wide ? -8 : -3, textAlign: 'center', color: t.ink3, fontSize: wide ? 12 : 11, ...f(400) },
     barLabelCurrent: { color: t.ink, ...f(700) },
     legend: { flexDirection: 'row', gap: 16, marginTop: 8 },
     legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     legendSwatch: { width: 12, height: 12, backgroundColor: t.ink },
     legendSwatchProjected: { width: 12, height: 12, borderWidth: 2, borderStyle: 'dashed', borderColor: t.ink },
-    legendText: { color: t.ink2, fontSize: 12 },
+    legendText: { color: t.ink2, fontSize: 12, ...f(400) },
 
     progressTrack: { flexDirection: 'row', height: 8, gap: 2, marginTop: 20 },
     progressSpent: { backgroundColor: t.ink },
@@ -188,11 +195,13 @@ export const makeStyles = (t, { rtl, letterSpacing, wide, fonts }) => {
     listHeadText: { ...label, color: t.ink3 },
     expenseItem: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: wide ? 16 : 12, borderBottomWidth: 1, borderBottomColor: t.rule },
     expenseItemPressed: { backgroundColor: t.paper2 },
-    colDate: { width: 120, color: t.ink2, fontSize: 14 },
-    colCategory: { width: 180, color: t.ink2, fontSize: 16 },
+    colDate: { width: 120, color: t.ink2, fontSize: 14, ...f(400) },
+    colCategory: { width: 180, color: t.ink2, fontSize: 16, ...f(400) },
     expenseDesc: { color: t.ink, fontSize: 16, lineHeight: 22, ...f(600) },
-    expenseMeta: { color: t.ink2, fontSize: 14, lineHeight: 20, marginTop: 2 },
+    expenseMeta: { color: t.ink2, fontSize: 14, ...f(400), lineHeight: 20, marginTop: 2 },
     tag: { ...label, fontSize: 11, color: t.ink3 },
+    // A fixed column on wide screens, so categories line up whatever the amount's width.
+    colAmount: wide ? { minWidth: 128, textAlign: rtl ? 'left' : 'right' } : {},
     expenseAmount: { color: t.ink, fontSize: 16, ...f(700), ...num },
     dateBox: { width: 48 },
     dateBoxDay: { ...label, color: t.ink3 },
@@ -201,7 +210,7 @@ export const makeStyles = (t, { rtl, letterSpacing, wide, fonts }) => {
 
     emptyState: { paddingVertical: 24, gap: 4 },
     emptyTitle: { color: t.ink, fontSize: 18, lineHeight: 23, ...f(700) },
-    emptyText: { color: t.ink2, fontSize: 14, lineHeight: 20 },
+    emptyText: { color: t.ink2, fontSize: 14, ...f(400), lineHeight: 20 },
 
     primaryBtn: { minHeight: 52, backgroundColor: t.blue, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 20 },
     primaryBtnHeader: { minHeight: 44 },
@@ -260,7 +269,7 @@ export const makeStyles = (t, { rtl, letterSpacing, wide, fonts }) => {
       ...f(400),
       marginBottom: 20,
     },
-    fieldNote: { color: t.ink3, fontSize: 12, lineHeight: 17, marginTop: -14, marginBottom: 20 },
+    fieldNote: { color: t.ink3, fontSize: 12, ...f(400), lineHeight: 17, marginTop: -14, marginBottom: 20 },
     catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 32 },
     catTile: { ...control, minHeight: 48, flexBasis: '31%', flexGrow: 1, paddingHorizontal: 8 },
     catTileText: { color: t.ink, fontSize: 15, ...f(600) },
@@ -281,10 +290,11 @@ export const makeStyles = (t, { rtl, letterSpacing, wide, fonts }) => {
     monthInfo: { width: wide ? 200 : undefined, flex: wide ? undefined : 1 },
     monthName: { color: t.ink, fontSize: 16, lineHeight: 22, ...f(600) },
     monthNameCurrent: { color: t.blue, ...f(700) },
-    monthMeta: { color: t.ink2, fontSize: 14, lineHeight: 20, marginTop: 2 },
+    monthMeta: { color: t.ink2, fontSize: 14, ...f(400), lineHeight: 20, marginTop: 2 },
     miniBarBox: { flex: 1, minWidth: 0 },
     miniBar: { flexDirection: 'row', height: 8, gap: 2, maxWidth: 360 },
     delta: { color: t.ink, fontSize: 14, ...f(700), minWidth: 56, textAlign: 'right', ...num },
     monthTotal: { color: t.ink, fontSize: 16, ...f(700), minWidth: 96, textAlign: 'right', ...num },
   });
+  return { ...styles, figureSize };
 };
