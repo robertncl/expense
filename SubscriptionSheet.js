@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { normalizeDigits, parseAmount } from './i18n';
 import { Button, Sheet } from './controls';
 import { DateField, Select, TextField } from './fields';
-import { categories } from './model';
+import { categories, maxLength } from './model';
 import { cycles } from './subscriptions';
 import { addDays, isISODate } from './dates';
 
@@ -82,13 +82,14 @@ export default function SubscriptionSheet({ visible, subscription, today, onSave
       ]}
       ui={ui}
     >
-      <TextField label={s.name} placeholder={s.namePlaceholder} value={name} onChangeText={setName} autoFocus={!editing} ui={ui} />
+      <TextField label={s.name} placeholder={s.namePlaceholder} value={name} onChangeText={setName} maxLength={maxLength.text} autoFocus={!editing} ui={ui} />
       <View style={styles.fieldRow}>
         <TextField
           label={`${s.amount} (${fmt.currencySymbol})`}
           placeholder={fmt.amountPlaceholder}
           value={amount}
           onChangeText={setAmount}
+          maxLength={maxLength.amount}
           inputMode="decimal"
           style={styles.fieldHalf}
           ui={ui}

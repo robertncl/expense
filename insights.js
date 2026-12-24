@@ -2,6 +2,27 @@
 import { toDays, addDays, monthOf, monthStart, monthEnd, addMonths } from './dates.js';
 import { chargesBetween } from './subscriptions.js';
 
+// Total, totals by category, and the last `trendDays` days with spending, in one pass.
+export const summarize = (expenses, trendDays) => {
+  let total = 0;
+  const byCategory = {};
+  const byDate = {};
+  for (const e of expenses) {
+    total += e.amount;
+    byCategory[e.category] = (byCategory[e.category] ?? 0) + e.amount;
+    byDate[e.date] = (byDate[e.date] ?? 0) + e.amount;
+  }
+  const trend = Object.keys(byDate).sort().slice(-trendDays).map(date => ({ date, total: byDate[date] }));
+  return { total, byCategory, trend };
+};
+
+// Expenses matching a category ('All' for any) and a date ('' for any), newest first.
+// ISO dates sort as plain strings; localeCompare is many times slower.
+export const filterExpenses = (expenses, category, date) =>
+  expenses
+    .filter(e => (category === 'All' || e.category === category) && (!date || e.date === date))
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+
 // Totals for `count` months ending with `lastMonth`, oldest first, split by category.
 // Expenses dated after `today` are planned, not spent, so they are left out.
 export const monthlyHistory = (expenses, lastMonth, count, today) => {

@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { Text, View } from 'react-native';
 import { addDays } from './dates';
 import { monthlyCost, nextCharge } from './subscriptions';
 import { Badge, Button, Empty, Figures, List, Table } from './controls';
 
-export default function SubscriptionsView({ subscriptions, today, onEdit, ui }) {
+function SubscriptionsView({ subscriptions, today, onEdit, ui }) {
   const { s, fmt, styles, wide } = ui;
   const monthly = subscriptions.reduce((sum, sub) => sum + monthlyCost(sub), 0);
   const upcoming = subscriptions
@@ -71,3 +71,5 @@ export default function SubscriptionsView({ subscriptions, today, onEdit, ui }) 
     </>
   );
 }
+
+export default memo(SubscriptionsView);

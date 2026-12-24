@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
+import { maxLength } from './model';
 import { colors } from './theme';
 import { Button, Sheet } from './controls';
 import { CheckIcon, ChevronDownIcon } from './icons';
@@ -14,7 +15,7 @@ export const TextField = ({ label, style, ui: { styles }, ...input }) => (
 );
 
 // Dates are typed as YYYY-MM-DD, in any of the app's digits.
-export const DateField = props => <TextField placeholder="YYYY-MM-DD" maxLength={10} autoCorrect={false} {...props} />;
+export const DateField = props => <TextField placeholder="YYYY-MM-DD" maxLength={maxLength.date} autoCorrect={false} {...props} />;
 
 const Options = ({ options, value, onChange, ui: { styles } }) => (
   <View style={styles.options} role="radiogroup">

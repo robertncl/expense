@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { memo, useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { categories } from './model';
 import { addMonths, monthOf } from './dates';
@@ -9,7 +9,7 @@ const PAST_MONTHS = 5;
 const FUTURE_MONTHS = 2;
 const HISTORY_MONTHS = 12;
 
-export default function HistoryView({ expenses, subscriptions, today, ui }) {
+function HistoryView({ expenses, subscriptions, today, ui }) {
   const { s, fmt, styles, wide } = ui;
   const current = monthOf(today);
 
@@ -152,6 +152,8 @@ export default function HistoryView({ expenses, subscriptions, today, ui }) {
     </>
   );
 }
+
+export default memo(HistoryView);
 
 function MonthChart({ bars, current, ui: { fmt, styles, wide } }) {
   const max = Math.max(...bars.map(b => b.total));

@@ -1,20 +1,24 @@
-import React, { useState } from 'react';
+import React, { memo, useMemo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { normalizeDigits } from './i18n';
 import { categories } from './model';
-import { Badge, Button, Empty, Figures, List, Table } from './controls';
+import { filterExpenses, summarize } from './insights';
+import { Badge, Button, Empty, Figures, List, ListRow, Table, TableRow } from './controls';
 import { DateField } from './fields';
 
 const TREND_DAYS = 7;
-const FIRST_ROWS = 10;
+// Rows shown at first. The rest follow once the user asks for them, in App's virtualized list.
+export const FIRST_ROWS = 10;
+export const noFilter = { category: 'All', date: '', showAll: false };
 
-export default function OverviewView({ expenses, onEdit, ui }) {
+// `rows` are the expenses that match `filter`, newest first.
+function OverviewView({ expenses, rows, filter, onFilter, onEdit, ui }) {
   const { s, fmt, styles, wide } = ui;
-  const totalSpent = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const { total: totalSpent, byCategory, trend: days } = useMemo(() => summarize(expenses, TREND_DAYS), [expenses]);
 
   // On phones the sections sit on the page; from medium up each is a card.
-  const breakdown = <Breakdown expenses={expenses} totalSpent={totalSpent} ui={ui} />;
-  const trend = <Trend expenses={expenses} ui={ui} />;
+  const breakdown = <Breakdown byCategory={byCategory} totalSpent={totalSpent} ui={ui} />;
+  const trend = <Trend days={days} ui={ui} />;
 
   return (
     <>
@@ -37,17 +41,16 @@ export default function OverviewView({ expenses, onEdit, ui }) {
           {trend}
         </>
       )}
-      <Transactions expenses={expenses} onEdit={onEdit} ui={ui} />
+      <Transactions expenses={expenses} rows={rows} filter={filter} onFilter={onFilter} onEdit={onEdit} ui={ui} />
     </>
   );
 }
 
-function Breakdown({ expenses, totalSpent, ui: { s, fmt, styles, wide } }) {
+export default memo(OverviewView);
+
+function Breakdown({ byCategory, totalSpent, ui: { s, fmt, styles, wide } }) {
   const totals = categories
-    .map(({ name }) => ({
-      name,
-      amount: expenses.filter(e => e.category === name).reduce((sum, e) => sum + e.amount, 0),
-    }))
+    .map(({ name }) => ({ name, amount: byCategory[name] ?? 0 }))
     .filter(c => c.amount > 0)
     .sort((a, b) => b.amount - a.amount);
 
@@ -73,13 +76,8 @@ function Breakdown({ expenses, totalSpent, ui: { s, fmt, styles, wide } }) {
   );
 }
 
-function Trend({ expenses, ui: { s, fmt, styles, wide } }) {
-  // The last days with spending, each a bar; the highest is the one takeaway, in blue.
-  const dateTotals = {};
-  expenses.forEach(e => {
-    dateTotals[e.date] = (dateTotals[e.date] || 0) + e.amount;
-  });
-  const days = Object.keys(dateTotals).sort().slice(-TREND_DAYS).map(date => ({ date, total: dateTotals[date] }));
+// The last days with spending, each a bar; the highest is the one takeaway, in blue.
+function Trend({ days, ui: { s, fmt, styles, wide } }) {
   const max = Math.max(0, ...days.map(d => d.total));
   const peak = days.find(d => d.total === max)?.date;
   const height = wide ? 160 : 120;
@@ -127,19 +125,56 @@ function Trend({ expenses, ui: { s, fmt, styles, wide } }) {
   );
 }
 
-function Transactions({ expenses, onEdit, ui }) {
-  const { s, fmt, styles, wide } = ui;
-  const [category, setCategory] = useState('All');
-  const [date, setDate] = useState('');
-  const [showAll, setShowAll] = useState(false);
+const columnsFor = s => [
+  { key: 'date', label: s.date, flex: 16 },
+  { key: 'desc', label: s.description, flex: 40 },
+  { key: 'category', label: s.category, flex: 18 },
+  { key: 'amount', label: s.spent, flex: 14, num: true },
+  { key: 'edit', hiddenLabel: s.edit, flex: 12, num: true },
+];
 
+const tableRow = (e, onEdit, ui) => {
+  const { s, fmt, styles } = ui;
+  return {
+    id: e.id,
+    date: <Text style={[styles.cellText, styles.cellMuted]}>{fmt.rowDate(e.date)}</Text>,
+    desc: (
+      <>
+        <Text style={styles.cellStrong} numberOfLines={1}>{e.desc}</Text>
+        {e.subscriptionId ? <Badge label={s.subscription} ui={ui} /> : null}
+      </>
+    ),
+    category: <Text style={styles.cellText} numberOfLines={1}>{s.categories[e.category]}</Text>,
+    amount: <Text style={styles.cellNum}>{fmt.money(-e.amount)}</Text>,
+    edit: <Button label={s.edit} accessibilityLabel={`${s.edit}: ${e.desc}`} variant="ghost" size="sm" onPress={() => onEdit(e)} ui={ui} />,
+  };
+};
+
+const listItem = (e, onEdit, { s, fmt }) => ({
+  id: e.id,
+  title: e.desc,
+  meta: `${e.subscriptionId ? s.subscription : s.categories[e.category]} · ${fmt.rowDate(e.date)}`,
+  value: fmt.money(-e.amount),
+  onPress: () => onEdit(e),
+});
+
+// A row after the first ones, drawn by App's list right below this view.
+export const ExpenseRow = memo(({ item, last, onEdit, ui }) => {
+  const { s, styles, wide } = ui;
+  return wide ? (
+    <TableRow columns={columnsFor(s)} row={tableRow(item, onEdit, ui)} styles={styles} />
+  ) : (
+    <ListRow item={listItem(item, onEdit, ui)} style={[styles.listRowMore, last && styles.listRowEnd]} styles={styles} />
+  );
+});
+
+function Transactions({ expenses, rows, filter, onFilter, onEdit, ui }) {
+  const { s, fmt, styles, wide } = ui;
+  const { category, date, showAll } = filter;
   const isoDate = normalizeDigits(date);
-  const onDate = expenses.filter(e => !isoDate || e.date === isoDate);
-  const found = onDate
-    .filter(e => category === 'All' || e.category === category)
-    .sort((a, b) => b.date.localeCompare(a.date));
-  const shown = showAll ? found : found.slice(0, FIRST_ROWS);
-  const clear = () => { setCategory('All'); setDate(''); };
+  const onDate = useMemo(() => filterExpenses(expenses, 'All', isoDate), [expenses, isoDate]);
+  const shown = rows.slice(0, FIRST_ROWS);
+  const clear = () => onFilter(noFilter);
 
   return (
     <View style={styles.section}>
@@ -147,7 +182,7 @@ function Transactions({ expenses, onEdit, ui }) {
         <Text style={styles.sectionTitle} role="heading" aria-level={2}>{s.transactions}</Text>
         <View style={styles.dateFilter}>
           {date ? <Button label={s.clearFilters} variant="ghost" onPress={clear} ui={ui} /> : null}
-          <DateField label={s.filterDate} value={date} onChangeText={setDate} style={styles.dateFilterField} ui={ui} />
+          <DateField label={s.filterDate} value={date} onChangeText={d => onFilter({ ...filter, date: d, showAll: false })} style={styles.dateFilterField} ui={ui} />
         </View>
       </View>
 
@@ -159,7 +194,7 @@ function Transactions({ expenses, onEdit, ui }) {
             return (
               <Pressable
                 key={name}
-                onPress={() => { setCategory(name); setShowAll(false); }}
+                onPress={() => onFilter({ ...filter, category: name, showAll: false })}
                 role="tab"
                 aria-selected={selected}
                 style={[styles.tab, selected && styles.tabSelected]}
@@ -178,52 +213,20 @@ function Transactions({ expenses, onEdit, ui }) {
 
       {expenses.length === 0 ? (
         <Empty title={s.noExpenses} text={s.firstExpense} ui={ui} />
-      ) : found.length === 0 ? (
+      ) : rows.length === 0 ? (
         <Empty title={s.noExpenses} text={s.noMatches} ui={ui}>
           <Button label={s.clearFilters} onPress={clear} ui={ui} />
         </Empty>
       ) : wide ? (
-        <Table
-          label={s.transactions}
-          columns={[
-            { key: 'date', label: s.date, flex: 16 },
-            { key: 'desc', label: s.description, flex: 40 },
-            { key: 'category', label: s.category, flex: 18 },
-            { key: 'amount', label: s.spent, flex: 14, num: true },
-            { key: 'edit', hiddenLabel: s.edit, flex: 12, num: true },
-          ]}
-          rows={shown.map(e => ({
-            id: e.id,
-            date: <Text style={[styles.cellText, styles.cellMuted]}>{fmt.rowDate(e.date)}</Text>,
-            desc: (
-              <>
-                <Text style={styles.cellStrong} numberOfLines={1}>{e.desc}</Text>
-                {e.subscriptionId ? <Badge label={s.subscription} ui={ui} /> : null}
-              </>
-            ),
-            category: <Text style={styles.cellText} numberOfLines={1}>{s.categories[e.category]}</Text>,
-            amount: <Text style={styles.cellNum}>{fmt.money(-e.amount)}</Text>,
-            edit: <Button label={s.edit} accessibilityLabel={`${s.edit}: ${e.desc}`} variant="ghost" size="sm" onPress={() => onEdit(e)} ui={ui} />,
-          }))}
-          ui={ui}
-        />
+        <Table label={s.transactions} columns={columnsFor(s)} rows={shown.map(e => tableRow(e, onEdit, ui))} ui={ui} />
       ) : (
-        <List
-          items={shown.map(e => ({
-            id: e.id,
-            title: e.desc,
-            meta: `${e.subscriptionId ? s.subscription : s.categories[e.category]} · ${fmt.rowDate(e.date)}`,
-            value: fmt.money(-e.amount),
-            onPress: () => onEdit(e),
-          }))}
-          ui={ui}
-        />
+        <List items={shown.map(e => listItem(e, onEdit, ui))} open={showAll && rows.length > FIRST_ROWS} ui={ui} />
       )}
 
-      {found.length > shown.length ? (
+      {!showAll && rows.length > FIRST_ROWS ? (
         <Button
-          label={s.showAll.replace('{count}', () => fmt.number(found.length))}
-          onPress={() => setShowAll(true)}
+          label={s.showAll.replace('{count}', () => fmt.number(rows.length))}
+          onPress={() => onFilter({ ...filter, showAll: true })}
           style={styles.btnStart}
           ui={ui}
         />

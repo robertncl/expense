@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { normalizeDigits, parseAmount } from './i18n';
 import { Button, Sheet } from './controls';
 import { DateField, Select, TextField } from './fields';
-import { categories } from './model';
+import { categories, maxLength } from './model';
 import { isISODate } from './dates';
 
 export default function ExpenseSheet({ visible, expense, today, onSave, onDelete, onClose, ui }) {
@@ -67,11 +67,12 @@ export default function ExpenseSheet({ visible, expense, today, onSave, onDelete
         placeholder={fmt.amountPlaceholder}
         value={amount}
         onChangeText={setAmount}
+        maxLength={maxLength.amount}
         inputMode="decimal"
         autoFocus={!editing}
         ui={ui}
       />
-      <TextField label={s.description} placeholder={s.descPlaceholder} value={desc} onChangeText={setDesc} ui={ui} />
+      <TextField label={s.description} placeholder={s.descPlaceholder} value={desc} onChangeText={setDesc} maxLength={maxLength.text} ui={ui} />
       <View style={styles.fieldRow}>
         <DateField label={s.date} value={date} onChangeText={setDate} style={styles.fieldHalf} ui={ui} />
         <Select

@@ -12,6 +12,10 @@ export const categories = [
 ];
 export const categoryByName = Object.fromEntries(categories.map(c => [c.name, c]));
 
+// Longest input each form field takes. All data is saved as one record, and Android can't read
+// back a record over about 2 MB, so one huge paste would leave the saved data unreadable.
+export const maxLength = { text: 200, amount: 30, date: 10 };
+
 const isAmount = n => typeof n === 'number' && Number.isFinite(n) && n > 0;
 const isText = v => typeof v === 'string';
 const category = name => (Object.hasOwn(categoryByName, name) ? name : 'Other');

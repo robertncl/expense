@@ -9,7 +9,7 @@ export const destinations = [
   { key: 'subscriptions', Icon: RepeatIcon },
 ];
 
-const APP_NAME = 'Expense Tracker';
+export const APP_NAME = 'Expense Tracker';
 
 const Wordmark = ({ styles }) => (
   <View style={styles.wordmark} role="img" aria-label={APP_NAME} accessible>

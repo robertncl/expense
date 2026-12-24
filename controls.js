@@ -108,13 +108,7 @@ export const Table = ({ label, columns, rows, minWidth, ui: { styles } }) => {
         ))}
       </View>
       {rows.map(row => (
-        <Hoverable key={row.id} role="row" style={styles.tableRow} hoverStyle={styles.tableRowHover}>
-          {columns.map(col => (
-            <View key={col.key} role="cell" style={[styles.tableCell, { flex: col.flex }, col.num && styles.tableNum]}>
-              {row[col.key]}
-            </View>
-          ))}
-        </Hoverable>
+        <TableRow key={row.id} columns={columns} row={row} role="row" cellRole="cell" styles={styles} />
       ))}
     </View>
   );
@@ -135,35 +129,49 @@ const Hoverable = ({ style, hoverStyle, ...props }) => {
   );
 };
 
-// The phone form of a table. items: { id, title, meta, value, onPress }.
-export const List = ({ items, ui: { styles } }) => (
-  <View style={styles.list}>
-    {items.map((item, i) => {
-      const last = i === items.length - 1 && styles.listRowLast;
-      const content = (
-        <>
-          <View style={styles.listBody}>
-            <Text style={styles.listTitle} numberOfLines={1}>{item.title}</Text>
-            {item.meta ? <Text style={styles.listMeta} numberOfLines={1}>{item.meta}</Text> : null}
-          </View>
-          <Text style={styles.listValue}>{item.value}</Text>
-        </>
-      );
-      return item.onPress ? (
-        <Pressable
-          key={item.id}
-          onPress={item.onPress}
-          role="button"
-          style={({ pressed, hovered }) => [styles.listRow, last, (pressed || hovered) && styles.tableRowHover]}
-        >
-          {content}
-        </Pressable>
-      ) : (
-        <View key={item.id} style={[styles.listRow, last]}>{content}</View>
-      );
-    })}
+// One table row; without roles when it is drawn outside its table.
+export const TableRow = ({ columns, row, role, cellRole, styles }) => (
+  <Hoverable role={role} style={styles.tableRow} hoverStyle={styles.tableRowHover}>
+    {columns.map(col => (
+      <View key={col.key} role={cellRole} style={[styles.tableCell, { flex: col.flex }, col.num && styles.tableNum]}>
+        {row[col.key]}
+      </View>
+    ))}
+  </Hoverable>
+);
+
+// The phone form of a table. items: { id, title, meta, value, onPress }. `open` leaves the
+// bottom edge off for rows that carry on below it.
+export const List = ({ items, open, ui: { styles } }) => (
+  <View style={[styles.list, open && styles.listOpen]}>
+    {items.map((item, i) => (
+      <ListRow key={item.id} item={item} style={!open && i === items.length - 1 && styles.listRowLast} styles={styles} />
+    ))}
   </View>
 );
+
+export const ListRow = ({ item, style, styles }) => {
+  const content = (
+    <>
+      <View style={styles.listBody}>
+        <Text style={styles.listTitle} numberOfLines={1}>{item.title}</Text>
+        {item.meta ? <Text style={styles.listMeta} numberOfLines={1}>{item.meta}</Text> : null}
+      </View>
+      <Text style={styles.listValue}>{item.value}</Text>
+    </>
+  );
+  return item.onPress ? (
+    <Pressable
+      onPress={item.onPress}
+      role="button"
+      style={({ pressed, hovered }) => [styles.listRow, style, (pressed || hovered) && styles.tableRowHover]}
+    >
+      {content}
+    </Pressable>
+  ) : (
+    <View style={[styles.listRow, style]}>{content}</View>
+  );
+};
 
 export const Empty = ({ title, text, children, ui: { styles } }) => (
   <View style={styles.empty}>

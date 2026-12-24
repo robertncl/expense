@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
-import { AppState, Platform, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { AppState, FlatList, Platform, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 // Per-weight imports, so only the four weights in use are bundled.
@@ -9,19 +9,20 @@ import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
 import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
-import { languages, languageByCode, strings, detectLanguage, isLanguage, makeFormatters, allowsLetterSpacing } from './i18n';
+import { languages, languageByCode, strings, detectLanguage, isLanguage, makeFormatters, allowsLetterSpacing, normalizeDigits } from './i18n';
 import { EXPANDED, MEDIUM, colors, makeStyles } from './theme';
 import { localToday } from './dates';
 import { postCharges } from './subscriptions';
 import { loadState, saveState } from './storage';
-import OverviewView from './OverviewView';
+import { filterExpenses } from './insights';
+import OverviewView, { ExpenseRow, FIRST_ROWS, noFilter } from './OverviewView';
 import HistoryView from './HistoryView';
 import SubscriptionsView from './SubscriptionsView';
 import ExpenseSheet from './ExpenseSheet';
 import SubscriptionSheet from './SubscriptionSheet';
 import { Button } from './controls';
 import { LanguageSelect } from './fields';
-import { Tabbar, Topbar } from './Navigation';
+import { APP_NAME, Tabbar, Topbar } from './Navigation';
 
 // Keep the splash screen up until saved data has loaded.
 SplashScreen.preventAutoHideAsync();
@@ -35,6 +36,9 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
   style.textContent = `:focus-visible{outline:2px solid ${colors.selected}!important;outline-offset:2px}`;
   document.head.append(style);
 }
+
+const noRows = [];
+const keyOf = item => item.id;
 
 const languageOptions = languages.map(l => ({ value: l.code, label: l.name }));
 
@@ -72,6 +76,7 @@ function ExpenseApp() {
   const [tab, setTab] = useState('overview');
   const [expenses, setExpenses] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
+  const [filter, setFilter] = useState(noFilter);
   const [expenseSheet, setExpenseSheet] = useState({ visible: false, expense: null });
   const [subSheet, setSubSheet] = useState({ visible: false, subscription: null });
 
@@ -97,6 +102,17 @@ function ExpenseApp() {
     saveState({ expenses, subscriptions, lang: pickedLang }).catch(e => console.warn('Could not save data', e));
   }, [loaded, expenses, subscriptions, pickedLang]);
 
+  // On web, match the page around the app to it: language for screen readers, tab title, and
+  // colors for scrollbars and overscroll.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    document.title = APP_NAME;
+    const { documentElement: root, body } = document;
+    root.lang = lang;
+    root.style.colorScheme = 'light';
+    body.style.backgroundColor = colors.canvas;
+  }, [lang]);
+
   // Add subscription charges as they come due.
   useEffect(() => {
     if (!loaded) return;
@@ -117,8 +133,15 @@ function ExpenseApp() {
 
   const pickLanguage = code => { setLang(code); setPickedLang(code); };
 
-  const openExpense = expense => setExpenseSheet({ visible: true, expense });
-  const openSubscription = subscription => setSubSheet({ visible: true, subscription });
+  const navigate = key => {
+    if (key === tab) return;
+    setTab(key);
+    setFilter(noFilter);
+  };
+
+  // Stable callbacks, so opening a sheet doesn't re-render the memoized views behind it.
+  const openExpense = useCallback(expense => setExpenseSheet({ visible: true, expense }), []);
+  const openSubscription = useCallback(subscription => setSubSheet({ visible: true, subscription }), []);
   // Keep the record while a sheet slides away, so its content doesn't change.
   const closeExpense = () => setExpenseSheet(prev => ({ ...prev, visible: false }));
   const closeSubscription = () => setSubSheet(prev => ({ ...prev, visible: false }));
@@ -156,6 +179,17 @@ function ExpenseApp() {
     closeSubscription();
   };
 
+  const rows = useMemo(
+    () => filterExpenses(expenses, filter.category, normalizeDigits(filter.date)),
+    [expenses, filter.category, filter.date],
+  );
+  const onOverview = tab === 'overview';
+  const more = useMemo(() => (onOverview && filter.showAll ? rows.slice(FIRST_ROWS) : noRows), [onOverview, filter.showAll, rows]);
+  const renderRow = useCallback(
+    ({ item, index }) => <ExpenseRow item={item} last={index === more.length - 1} onEdit={openExpense} ui={ui} />,
+    [more.length, openExpense, ui],
+  );
+
   if (!loaded || !fontsSettled) return null;
 
   const onSubscriptionsTab = tab === 'subscriptions';
@@ -168,33 +202,50 @@ function ExpenseApp() {
 
   return (
     <View style={styles.screen}>
-      <Topbar current={tab} onNavigate={setTab} ui={ui}>
+      <Topbar current={tab} onNavigate={navigate} ui={ui}>
         <LanguageSelect label={s.language} options={languageOptions} value={lang} onChange={pickLanguage} ui={ui} />
       </Topbar>
 
-      {/* Keyed by page, so each one opens at its top. */}
-      <ScrollView key={tab} style={styles.scroll} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <View style={styles.pageHeader}>
-          <View style={{ flexShrink: 1 }}>
-            <Text style={styles.pageTitle} role="heading" aria-level={1}>{s[tab]}</Text>
-            <Text style={styles.pageDate}>{fmt.longDate(new Date())}</Text>
-          </View>
-          {wide ? <Button {...add} /> : null}
-        </View>
+      {/* Keyed by page, so each one opens at its top. After "Show all", only the expense rows
+          near the screen are mounted. */}
+      <FlatList
+        key={tab}
+        data={more}
+        keyExtractor={keyOf}
+        renderItem={renderRow}
+        ListHeaderComponentStyle={styles.page}
+        ListHeaderComponent={
+          <>
+            <View style={styles.pageHeader}>
+              <View style={{ flexShrink: 1 }}>
+                <Text style={styles.pageTitle} role="heading" aria-level={1}>{s[tab]}</Text>
+                <Text style={styles.pageDate}>{fmt.longDate(new Date())}</Text>
+              </View>
+              {wide ? <Button {...add} /> : null}
+            </View>
 
-        {tab === 'overview' && <OverviewView expenses={expenses} onEdit={openExpense} ui={ui} />}
-        {tab === 'history' && <HistoryView expenses={expenses} subscriptions={subscriptions} today={today} ui={ui} />}
-        {onSubscriptionsTab && (
-          <SubscriptionsView subscriptions={subscriptions} today={today} onEdit={openSubscription} ui={ui} />
-        )}
-      </ScrollView>
+            {onOverview && (
+              <OverviewView expenses={expenses} rows={rows} filter={filter} onFilter={setFilter} onEdit={openExpense} ui={ui} />
+            )}
+            {tab === 'history' && <HistoryView expenses={expenses} subscriptions={subscriptions} today={today} ui={ui} />}
+            {onSubscriptionsTab && (
+              <SubscriptionsView subscriptions={subscriptions} today={today} onEdit={openSubscription} ui={ui} />
+            )}
+          </>
+        }
+        style={styles.scroll}
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+        initialNumToRender={12}
+        windowSize={11}
+      />
 
       {wide ? null : (
         <>
           <View style={styles.footerAction}>
             <Button {...add} size="lg" block />
           </View>
-          <Tabbar current={tab} onNavigate={setTab} ui={ui} />
+          <Tabbar current={tab} onNavigate={navigate} ui={ui} />
         </>
       )}
 

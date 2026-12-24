@@ -19,10 +19,20 @@ const chargeDate = ({ startDate, cycle }, k) => {
   return `${String(year).padStart(4, '0')}-${pad(month)}-${pad(Math.min(d, daysInMonth(year, month)))}`;
 };
 
+// A k whose charge, and every one before it, is no later than the first charge after `iso`,
+// so searches start there instead of walking from the start date.
+const firstK = ({ startDate, cycle }, iso) => {
+  if (cycle === 'weekly') return Math.max(0, Math.floor((toDays(iso) - toDays(startDate)) / 7));
+  const [y, m] = startDate.split('-').map(Number);
+  const [toY, toM] = iso.split('-').map(Number);
+  const months = (toY - y) * 12 + toM - m;
+  return Math.max(0, cycle === 'monthly' ? months : Math.floor(months / 12));
+};
+
 // Charge dates after `after` (exclusive; null for no lower bound) up to `until` (inclusive).
 export const chargesBetween = (sub, after, until) => {
   const dates = [];
-  for (let k = 0; ; k++) {
+  for (let k = after ? firstK(sub, after) : 0; ; k++) {
     const date = chargeDate(sub, k);
     if (date > until) return dates;
     if (!after || date > after) dates.push(date);
@@ -30,7 +40,7 @@ export const chargesBetween = (sub, after, until) => {
 };
 
 export const nextCharge = (sub, today) => {
-  for (let k = 0; ; k++) {
+  for (let k = firstK(sub, today); ; k++) {
     const date = chargeDate(sub, k);
     if (date > today) return date;
   }

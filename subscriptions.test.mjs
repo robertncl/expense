@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isISODate, addMonths, monthEnd } from './dates.js';
+import { isISODate, addDays, addMonths, monthEnd } from './dates.js';
 import { chargesBetween, nextCharge, monthlyCost, postCharges } from './subscriptions.js';
 
 const sub = (cycle, startDate, extra = {}) => ({
@@ -37,6 +37,19 @@ test('weekly charges and the after/until bounds', () => {
   assert.deepEqual(chargesBetween(weekly, '2026-10-08', '2026-10-22'), ['2026-10-15', '2026-10-22']);
   assert.equal(nextCharge(weekly, '2026-10-29'), '2026-11-05');
   assert.equal(nextCharge(weekly, '2026-09-01'), '2026-10-01');
+});
+
+test('searching from a later date finds the same charges as walking from the start', () => {
+  for (const cycle of ['weekly', 'monthly', 'yearly']) {
+    for (const start of ['2024-01-31', '2024-02-29', '2025-12-01']) {
+      const all = chargesBetween(sub(cycle, start), null, '2029-12-31');
+      for (let after = '2023-12-25'; after < '2028-06-01'; after = addDays(after, 1)) {
+        const expected = all.filter(d => d > after);
+        assert.deepEqual(chargesBetween(sub(cycle, start), after, '2029-12-31'), expected, `${cycle} ${start} ${after}`);
+        assert.equal(nextCharge(sub(cycle, start), after), expected[0]);
+      }
+    }
+  }
 });
 
 test('monthlyCost normalises every cycle to a month', () => {

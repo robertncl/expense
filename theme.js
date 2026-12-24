@@ -77,8 +77,8 @@ export const makeStyles = ({ rtl, letterSpacing, wide, expanded, touch, fonts })
       alignSelf: 'center',
       paddingHorizontal: gutter,
       paddingVertical: wide ? 32 : 20,
-      gap: wide ? 32 : 24,
     },
+    page: { gap: wide ? 32 : 24 },
 
     // App bar and tab bar
     topbar: {
@@ -189,6 +189,10 @@ export const makeStyles = ({ rtl, letterSpacing, wide, expanded, touch, fonts })
     list: { borderWidth: 1, borderColor: c.border, borderRadius: radius.lg, backgroundColor: c.canvas, boxShadow: shadowSm, overflow: 'hidden' },
     listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 8, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: c.border },
     listRowLast: { borderBottomWidth: 0 },
+    // Rows that carry on below a list, drawn as part of the same card.
+    listOpen: { borderBottomWidth: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+    listRowMore: { borderLeftWidth: 1, borderRightWidth: 1, borderLeftColor: c.border, borderRightColor: c.border, backgroundColor: c.canvas },
+    listRowEnd: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
     listBody: { flex: 1, minWidth: 0 },
     listTitle: type(16, 24, 500),
     listMeta: type(14, 21, 400, c.textMuted),
