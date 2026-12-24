@@ -1,18 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Text, View } from 'react-native';
 import { normalizeDigits, parseAmount } from './i18n';
-import { CategoryPicker, PrimaryButton, SecondaryButton, SheetHeader } from './controls';
+import { Button, Sheet } from './controls';
+import { DateField, Select, TextField } from './fields';
+import { categories } from './model';
 import { cycles } from './subscriptions';
 import { addDays, isISODate } from './dates';
 
@@ -20,23 +11,15 @@ import { addDays, isISODate } from './dates';
 // a mistyped year would otherwise add thousands of expenses at once.
 const MAX_BACKFILL_DAYS = 3653;
 
-export default function SubscriptionSheet({
-  visible,
-  subscription,
-  today,
-  onSave,
-  onEnd,
-  onDelete,
-  onClose,
-  ui,
-}) {
-  const { s, fmt, styles, t } = ui;
+export default function SubscriptionSheet({ visible, subscription, today, onSave, onEnd, onDelete, onClose, ui }) {
+  const { s, fmt, styles } = ui;
   const editing = !!subscription;
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [cycle, setCycle] = useState('monthly');
   const [startDate, setStartDate] = useState(today);
   const [category, setCategory] = useState('Bills');
+  const [confirming, setConfirming] = useState(false);
 
   // Reset the form each time the sheet opens, not when `today` changes while it is open.
   useEffect(() => {
@@ -46,12 +29,13 @@ export default function SubscriptionSheet({
     setCycle(subscription?.cycle ?? 'monthly');
     setStartDate(subscription?.startDate ?? today);
     setCategory(subscription?.category ?? 'Bills');
+    setConfirming(false);
   }, [visible, subscription]);
 
   const parsedAmount = parseAmount(amount, fmt.decimal);
   const isoStart = normalizeDigits(startDate);
   const canSave =
-    name.trim() &&
+    !!name.trim() &&
     Number.isFinite(parsedAmount) &&
     parsedAmount > 0 &&
     isISODate(isoStart) &&
@@ -69,95 +53,73 @@ export default function SubscriptionSheet({
     });
   };
 
-  const confirmDelete = () =>
-    Alert.alert(s.deleteSubscription, s.deleteChargesConfirm, [
-      { text: s.cancel, style: 'cancel' },
-      { text: s.delete, style: 'destructive', onPress: () => onDelete(subscription.id) },
-    ]);
+  if (confirming) {
+    return (
+      <Sheet
+        visible={visible}
+        title={s.deleteSubscriptionTitle.replace('{name}', () => subscription.name)}
+        confirm
+        onClose={onClose}
+        actions={[
+          { label: s.cancel, onPress: onClose },
+          { label: s.confirmDeleteSubscription, onPress: () => onDelete(subscription.id), variant: 'danger' },
+        ]}
+        ui={ui}
+      >
+        <Text style={styles.body}>{s.deleteChargesConfirm}</Text>
+      </Sheet>
+    );
+  }
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalBg}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={s.cancel} />
-        <View style={[styles.sheet, styles.sheetTall]}>
-          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            <SheetHeader title={editing ? s.editSubscription : s.newSubscription} onClose={onClose} ui={ui} />
-
-            <View style={styles.amountRow}>
-              <Text style={styles.amountCurrency}>{fmt.currencySymbol}</Text>
-              <TextInput
-                style={styles.amountInput}
-                placeholder="0.00"
-                placeholderTextColor={t.ink3}
-                value={amount}
-                onChangeText={setAmount}
-                keyboardType="decimal-pad"
-                autoFocus={!editing}
-              />
-            </View>
-
-            <Text style={styles.fieldLabel}>{s.name}</Text>
-            <TextInput
-              style={styles.input}
-              placeholder={s.namePlaceholder}
-              placeholderTextColor={t.ink3}
-              value={name}
-              onChangeText={setName}
-            />
-
-            <Text style={styles.fieldLabel}>{s.billingCycle}</Text>
-            <View style={styles.cycleRow} accessibilityRole="radiogroup">
-              {cycles.map(c => {
-                const active = cycle === c;
-                return (
-                  <Pressable
-                    key={c}
-                    onPress={() => setCycle(c)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: active }}
-                    style={[styles.cycleChip, active && styles.chipActive]}
-                  >
-                    <Text style={[styles.catTileText, active && styles.catTileTextActive]} numberOfLines={1}>
-                      {s.cycles[c]}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <Text style={styles.fieldLabel}>{s.firstCharge}</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor={t.ink3}
-              value={startDate}
-              onChangeText={setStartDate}
-            />
-            <Text style={styles.fieldNote}>{editing ? s.futureChangesNote : s.subscriptionNote}</Text>
-
-            <CategoryPicker value={category} onChange={setCategory} ui={ui} />
-
-            <View style={styles.sheetActions}>
-              <PrimaryButton
-                label={editing ? s.saveChanges : s.addSubscription}
-                onPress={save}
-                disabled={!canSave}
-                ui={ui}
-              />
-              {editing ? (
-                <>
-                  <SecondaryButton label={s.endSubscription} onPress={() => onEnd(subscription.id)} ui={ui} />
-                  <View style={styles.sheetSecondary}>
-                    <Pressable onPress={confirmDelete} style={styles.textBtn} accessibilityRole="button">
-                      <Text style={styles.dangerBtnText}>{s.deleteSubscription}</Text>
-                    </Pressable>
-                  </View>
-                </>
-              ) : null}
-            </View>
-          </ScrollView>
+    <Sheet
+      visible={visible}
+      title={editing ? s.editSubscription : s.newSubscription}
+      onClose={onClose}
+      actions={[
+        { label: s.cancel, onPress: onClose },
+        { label: editing ? s.saveChanges : s.addSubscription, onPress: save, disabled: !canSave, variant: 'primary' },
+      ]}
+      ui={ui}
+    >
+      <TextField label={s.name} placeholder={s.namePlaceholder} value={name} onChangeText={setName} autoFocus={!editing} ui={ui} />
+      <View style={styles.fieldRow}>
+        <TextField
+          label={`${s.amount} (${fmt.currencySymbol})`}
+          placeholder={fmt.amountPlaceholder}
+          value={amount}
+          onChangeText={setAmount}
+          inputMode="decimal"
+          style={styles.fieldHalf}
+          ui={ui}
+        />
+        <Select
+          label={s.billingCycle}
+          options={cycles.map(c => ({ value: c, label: s.cycles[c] }))}
+          value={cycle}
+          onChange={setCycle}
+          style={styles.fieldHalf}
+          ui={ui}
+        />
+      </View>
+      <View style={styles.fieldRow}>
+        <DateField label={s.firstCharge} value={startDate} onChangeText={setStartDate} style={styles.fieldHalf} ui={ui} />
+        <Select
+          label={s.category}
+          options={categories.map(c => ({ value: c.name, label: s.categories[c.name] }))}
+          value={category}
+          onChange={setCategory}
+          style={styles.fieldHalf}
+          ui={ui}
+        />
+      </View>
+      <Text style={styles.help}>{editing ? s.futureChangesNote : s.subscriptionNote}</Text>
+      {editing ? (
+        <View style={styles.sheetActions}>
+          <Button label={s.endSubscription} onPress={() => onEnd(subscription.id)} ui={ui} />
+          <Button label={s.deleteSubscription} variant="ghost" onPress={() => setConfirming(true)} ui={ui} />
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+      ) : null}
+    </Sheet>
   );
 }

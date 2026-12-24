@@ -1,26 +1,29 @@
 import React, { useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { categories } from './model';
-import { categoryShade } from './theme';
 import { addMonths, monthOf } from './dates';
 import { dailyRate, monthlyHistory, projectMonth } from './insights';
-import { Stat } from './controls';
+import { Badge, Empty, List, Stats, Table, figure } from './controls';
 
 const PAST_MONTHS = 5;
 const FUTURE_MONTHS = 2;
 const HISTORY_MONTHS = 12;
 
-export default function HistoryView({ expenses, subscriptions, today, ui: { s, fmt, styles, t, wide } }) {
+export default function HistoryView({ expenses, subscriptions, today, ui }) {
+  const { s, fmt, styles, wide } = ui;
   const current = monthOf(today);
-  const barHeight = wide ? 240 : 110;
 
   const { thisMonth, nextMonth, bars, rows } = useMemo(() => {
     const ctx = { expenses, subscriptions, today, rate: dailyRate(expenses, today) };
     const history = monthlyHistory(expenses, current, HISTORY_MONTHS, today);
     const first = history.findIndex(r => r.total > 0);
-    // Newest first, from the first month with spending; each row knows the month before it.
+    // Newest first, from the first month with spending; each row knows its change from the month
+    // before. The current month isn't over, so it has none.
     const rows = (first === -1 ? [] : history.slice(first))
-      .map((row, i, all) => ({ ...row, previous: i > 0 ? all[i - 1].total : null }))
+      .map((row, i, all) => {
+        const previous = i > 0 ? all[i - 1].total : 0;
+        return { ...row, change: row.month !== current && previous ? (row.total - previous) / previous : null };
+      })
       .reverse();
     return {
       thisMonth: projectMonth(current, ctx),
@@ -33,152 +36,178 @@ export default function HistoryView({ expenses, subscriptions, today, ui: { s, f
     };
   }, [expenses, subscriptions, today, current]);
 
-  if (!expenses.length && !subscriptions.length) {
-    return (
-      <View style={styles.emptyState}>
-        <Text style={styles.emptyText}>{s.noHistory}</Text>
-      </View>
-    );
-  }
+  if (!expenses.length && !subscriptions.length) return <Empty title={s.noHistory} ui={ui} />;
 
-  const maxBar = Math.max(...bars.map(b => b.total));
-  const ahead = thisMonth.scheduled + thisMonth.estimated;
+  const chart = <MonthChart bars={bars} current={current} ui={ui} />;
+  const legend = (
+    <View style={styles.legend}>
+      <View style={styles.legendItem}>
+        <View style={styles.legendSwatch} />
+        <Text style={styles.caption}>{s.spent}</Text>
+      </View>
+      <View style={styles.legendItem}>
+        <View style={[styles.legendSwatch, styles.legendSwatchProjected]} />
+        <Text style={styles.caption}>{s.projected}</Text>
+      </View>
+    </View>
+  );
+  const change = row => (row.change === null ? null : fmt.signedPercent(row.change));
 
   return (
     <>
-      <View style={styles.hero}>
-        <View style={styles.heroMain}>
-          <Text style={styles.heroLabel}>{s.projectedMonthEnd}</Text>
-          <Text style={styles.figure} adjustsFontSizeToFit numberOfLines={1}>{fmt.money(thisMonth.total)}</Text>
+      <View style={[styles.card, styles.projection]}>
+        <View style={styles.projectionMain}>
+          <View>
+            <Text style={styles.body} role="heading" aria-level={2}>{s.projectedMonthEnd}</Text>
+            <Text style={styles.metricLarge} {...figure}>{fmt.money(thisMonth.total)}</Text>
+          </View>
           {thisMonth.total > 0 ? (
-            <View style={styles.progressTrack}>
-              {thisMonth.spent > 0 ? <View style={[styles.progressSpent, { flex: thisMonth.spent }]} /> : null}
-              {ahead > 0 ? <View style={[styles.progressProjected, { flex: ahead }]} /> : null}
+            <View
+              style={styles.progress}
+              role="img"
+              accessible
+              aria-label={`${s.spentSoFar} ${fmt.money(thisMonth.spent)}, ${s.projected} ${fmt.money(thisMonth.total)}`}
+            >
+              <View style={[styles.progressSpent, { width: `${(100 * thisMonth.spent) / thisMonth.total}%` }]} />
             </View>
           ) : null}
-          {wide ? <Text style={styles.heroNote}>{s.projectionNote}</Text> : null}
+          <Text style={styles.body}>{s.projectionNote}</Text>
         </View>
-        <View style={styles.stats}>
-          <Stat styles={styles} label={s.spentSoFar} value={fmt.money(thisMonth.spent)} />
-          <Stat styles={styles} label={s.upcomingCharges} value={fmt.money(thisMonth.scheduled)} />
-          <Stat styles={styles} label={s.estimatedSpending} value={fmt.money(thisMonth.estimated)} />
-          <Stat styles={styles} label={s.nextMonth} value={fmt.money(nextMonth.total)} />
+        <View style={styles.projectionStats}>
+          <Stats
+            items={[
+              [s.spentSoFar, fmt.money(thisMonth.spent)],
+              [s.upcomingCharges, fmt.money(thisMonth.scheduled)],
+              [s.estimatedSpending, fmt.money(thisMonth.estimated)],
+              [s.nextMonth, fmt.money(nextMonth.total)],
+            ]}
+            ui={ui}
+          />
         </View>
-        {wide ? null : <Text style={styles.note}>{s.projectionNote}</Text>}
       </View>
 
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle} accessibilityRole="header">{s.historyChart}</Text>
-          <View style={styles.legend}>
-            <View style={styles.legendItem}>
-              <View style={styles.legendSwatch} />
-              <Text style={styles.legendText}>{s.spent}</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={styles.legendSwatchProjected} />
-              <Text style={styles.legendText}>{s.projected}</Text>
-            </View>
+      {wide ? (
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <Text style={styles.cardTitle} role="heading" aria-level={2}>{s.historyChart}</Text>
+            {legend}
           </View>
+          {chart}
         </View>
-        {/* Time runs left to right even in RTL layouts. */}
-        <View
-          style={styles.ltr}
-          accessible
-          accessibilityLabel={bars.map(b => `${fmt.shortMonth(b.month)} ${fmt.money(b.total)}`).join(', ')}
-        >
-          <View style={styles.barChart}>
-            {bars.map(b => {
-              const now = b.month === current;
-              const projected = b.scheduled + b.estimated;
-              const scale = maxBar > 0 ? barHeight / maxBar : 0;
-              return (
-                <View key={b.month} style={styles.barCol}>
-                  {/* Narrow bars only have room to label the current month. */}
-                  {wide || now ? (
-                    <Text
-                      style={[styles.barValue, now && styles.barValueHighlight, !wide && { marginHorizontal: -16, textAlign: 'center' }]}
-                      numberOfLines={1}
-                    >
-                      {fmt.money(b.total)}
-                    </Text>
-                  ) : null}
-                  {b.total > 0 ? (
-                    <>
-                      {projected > 0 ? (
-                        <View
-                          style={[
-                            styles.barProjected,
-                            now && styles.barProjectedHighlight,
-                            { height: Math.max(2, projected * scale) },
-                          ]}
-                        />
-                      ) : null}
-                      {b.spent > 0 ? (
-                        <View style={[styles.bar, now && styles.barHighlight, { height: Math.max(2, b.spent * scale) }]} />
-                      ) : null}
-                    </>
-                  ) : (
-                    <View style={styles.barStub} />
-                  )}
-                </View>
-              );
-            })}
-          </View>
-          <View style={styles.barLabels}>
-            {bars.map(b => (
-              <Text key={b.month} style={[styles.barLabel, b.month === current && styles.barLabelCurrent]} numberOfLines={1}>
-                {fmt.shortMonth(b.month)}
-              </Text>
-            ))}
-          </View>
+      ) : (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle} role="heading" aria-level={2}>{s.historyChart}</Text>
+          {legend}
+          {chart}
         </View>
-      </View>
+      )}
 
       {rows.length > 0 ? (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle} accessibilityRole="header">{s.monthlyHistory}</Text>
-          <View style={styles.list}>
-            {rows.map(row => {
-              const now = row.month === current;
-              const change = !now && row.previous ? (row.total - row.previous) / row.previous : null;
-              return (
-                <View key={row.month} style={[styles.monthRow, now && styles.monthRowCurrent]}>
-                  <View style={styles.monthInfo}>
-                    <Text style={[styles.monthName, now && styles.monthNameCurrent]}>{fmt.monthYear(row.month)}</Text>
-                    {now ? (
-                      <Text style={styles.monthMeta}>
-                        {s.projected}: {fmt.money(thisMonth.total)}
-                      </Text>
-                    ) : null}
-                    {wide ? null : <MiniBar row={row} styles={styles} t={t} style={{ marginTop: 8 }} />}
-                  </View>
-                  {wide ? (
-                    <View style={styles.miniBarBox}>
-                      <MiniBar row={row} styles={styles} t={t} />
-                    </View>
-                  ) : null}
-                  <Text style={styles.delta}>{change ? fmt.signedPercent(change) : ''}</Text>
-                  <Text style={styles.monthTotal}>{fmt.money(row.total)}</Text>
-                </View>
-              );
-            })}
-          </View>
+          <Text style={styles.sectionTitle} role="heading" aria-level={2}>{s.monthlyHistory}</Text>
+          {wide ? (
+            <Table
+              label={s.monthlyHistory}
+              minWidth={960}
+              columns={[
+                { key: 'month', label: s.month, flex: 30 },
+                ...categories.map(c => ({ key: c.name, label: s.categories[c.name], flex: 11, num: true })),
+                { key: 'change', label: s.change, flex: 10, num: true },
+                { key: 'total', label: s.spent, flex: 14, num: true },
+              ]}
+              rows={rows.map(row => ({
+                id: row.month,
+                month: (
+                  <>
+                    <Text style={styles.cellStrong} numberOfLines={1}>{fmt.monthYear(row.month)}</Text>
+                    {row.month === current ? <Badge label={s.thisMonth} info ui={ui} /> : null}
+                  </>
+                ),
+                ...Object.fromEntries(
+                  categories.map(c => [
+                    c.name,
+                    <Text style={[styles.cellNum, styles.cellMuted]}>{fmt.money(row.byCategory[c.name] ?? 0)}</Text>,
+                  ]),
+                ),
+                change: <Text style={[styles.cellNum, styles.cellMuted]}>{change(row)}</Text>,
+                total: <Text style={styles.cellTotal}>{fmt.money(row.total)}</Text>,
+              }))}
+              ui={ui}
+            />
+          ) : (
+            <List
+              items={rows.map(row => ({
+                id: row.month,
+                title: fmt.monthYear(row.month),
+                meta: row.month === current
+                  ? `${s.projected}: ${fmt.money(thisMonth.total)}`
+                  : change(row) && `${s.change}: ${change(row)}`,
+                value: fmt.money(row.total),
+              }))}
+              ui={ui}
+            />
+          )}
         </View>
       ) : null}
     </>
   );
 }
 
-const MiniBar = ({ row, styles, t, style }) => (
-  <View style={[styles.miniBar, style]}>
-    {categories
-      .filter(c => row.byCategory[c.name])
-      .map(c => (
-        <View
-          key={c.name}
-          style={[styles.segment, { flex: row.byCategory[c.name], backgroundColor: categoryShade(t, c.name) }]}
-        />
-      ))}
-  </View>
-);
+function MonthChart({ bars, current, ui: { fmt, styles, wide } }) {
+  const max = Math.max(...bars.map(b => b.total));
+  const scale = max > 0 ? (wide ? 200 : 120) / max : 0;
+  return (
+    // Time runs left to right even in RTL layouts.
+    <View
+      style={styles.ltr}
+      role="img"
+      accessible
+      aria-label={bars.map(b => `${fmt.shortMonth(b.month)} ${fmt.money(b.total)}`).join(', ')}
+    >
+      <View style={styles.barChart}>
+        {bars.map(b => {
+          const now = b.month === current;
+          const projected = b.scheduled + b.estimated;
+          return (
+            <View key={b.month} style={styles.barCol}>
+              {/* Narrow bars only have room to label the current month. */}
+              {wide || now ? (
+                <Text style={[styles.barValue, now && styles.barValueHighlight, now && styles.barValueLone]} numberOfLines={1}>
+                  {fmt.money(b.total)}
+                </Text>
+              ) : null}
+              {projected > 0 ? (
+                <View
+                  style={[
+                    styles.barProjected,
+                    styles.barTop,
+                    now && styles.barProjectedHighlight,
+                    { height: Math.max(2, projected * scale) },
+                  ]}
+                />
+              ) : null}
+              {b.spent > 0 ? (
+                <View
+                  style={[
+                    styles.bar,
+                    projected > 0 ? null : styles.barTop,
+                    now && styles.dataHighlight,
+                    { height: Math.max(2, b.spent * scale) },
+                  ]}
+                />
+              ) : null}
+              {b.total > 0 ? null : <View style={styles.barStub} />}
+            </View>
+          );
+        })}
+      </View>
+      <View style={styles.barLabels}>
+        {bars.map(b => (
+          <Text key={b.month} style={[styles.barLabel, b.month === current && styles.barLabelCurrent]} numberOfLines={1}>
+            {fmt.shortMonth(b.month)}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
+}

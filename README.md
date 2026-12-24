@@ -10,8 +10,8 @@ A cross-platform mobile expense tracker built with React Native (Expo).
 - History: monthly totals with change from the previous month and a category breakdown
 - Projection: expected spending by month end and for the next two months, from your recent daily average plus scheduled subscription charges
 - Data saved on the device, including the chosen language
-- Built on the Modernist design system (Archivo type, black rules, square corners, one blue for actions), with a phone layout and a wide two-column layout for tablets and desktop web; follows the device's dark mode
-- 13 languages (English, Chinese, Hindi, Spanish, Arabic, French, Bengali, Portuguese, Russian, Urdu, Indonesian, German, Japanese) with right-to-left layout for Arabic and Urdu; follows the device language, switchable from the language button
+- Built on the ACME design system (Inter type, graphite surfaces, ink for actions, blue for interaction): an app bar and tables on tablets and desktop web, a tab bar, lists and bottom sheets on phones. Light theme only, like the system
+- 13 languages (English, Chinese, Hindi, Spanish, Arabic, French, Bengali, Portuguese, Russian, Urdu, Indonesian, German, Japanese) with right-to-left layout for Arabic and Urdu; follows the device language, switchable from the app bar
 - Currency, numbers and dates formatted for the selected language, with currency taken from the device region
 - GitHub Actions pipeline for iOS and Android builds
 
@@ -37,12 +37,15 @@ npm test
 ```
 assets/           # App icons and images
 .github/workflows/ # CI pipeline for Expo builds
-App.js            # App shell: saved state, tabs, expense and language sheets
+App.js            # App shell: saved state, pages and dialogs
+Navigation.js     # App bar and phone tab bar
 OverviewView.js   # Totals, category breakdown, trend and transactions
 HistoryView.js    # Monthly history and projection
-SubscriptionsView.js, SubscriptionSheet.js # Subscription list and editor
-theme.js          # Design tokens (Modernist) and styles
-controls.js, icons.js # Shared buttons, sheet header, category picker; line icons
+SubscriptionsView.js # Subscription costs and upcoming charges
+ExpenseSheet.js, SubscriptionSheet.js # Add, edit and delete dialogs
+theme.js          # Design tokens (ACME) and styles
+controls.js, icons.js # Shared buttons, table, list, badge, sheet; outline icons
+fields.js, fields.web.js # Form fields: typed dates and inline options on phones, browser controls on the web
 i18n.js           # Translations and locale formatting
 storage.js        # Saving and loading data on the device
 amount.js         # Amount parsing (tested by amount.test.mjs)
