@@ -54,7 +54,8 @@ package.json      # Dependencies and scripts
 ```
 
 ## CI/CD Pipeline
-- On every push or pull request to `main`/`master`, the app is built for both iOS and Android using Expo Application Services (EAS).
+- Pull requests to `main`/`master` run the tests and check that the app bundles for iOS, Android and web.
+- Pushes to `main`/`master` run the tests and build the Android app with Expo Application Services (EAS). The number of EAS builds per month is limited, so pull requests don't use them.
 - Artifacts are uploaded for download.
 - Configure your Expo token as a secret named `EXPO_TOKEN` in your GitHub repo.
 
