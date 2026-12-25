@@ -1,118 +1,95 @@
 import React, { useEffect, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Text, View } from 'react-native';
 import { normalizeDigits, parseAmount } from './i18n';
-import { CategoryPicker, PrimaryButton, SheetHeader } from './controls';
+import { Button, Sheet } from './controls';
+import { DateField, Select, TextField } from './fields';
 import { categories, maxLength } from './model';
 import { isISODate } from './dates';
 
-// Holds its own form state, so typing re-renders the sheet and not the screen behind it.
 export default function ExpenseSheet({ visible, expense, today, onSave, onDelete, onClose, ui }) {
-  const { s, fmt, styles, t } = ui;
+  const { s, fmt, styles } = ui;
   const editing = !!expense;
-  const [desc, setDesc] = useState('');
   const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState(categories[0].name);
+  const [desc, setDesc] = useState('');
   const [date, setDate] = useState(today);
+  const [category, setCategory] = useState(categories[0].name);
+  const [confirming, setConfirming] = useState(false);
 
   // Reset the form each time the sheet opens, not when `today` changes while it is open.
   useEffect(() => {
     if (!visible) return;
-    setDesc(expense?.desc ?? '');
     setAmount(expense ? fmt.amountInput(expense.amount) : '');
-    setCategory(expense?.category ?? categories[0].name);
+    setDesc(expense?.desc ?? '');
     setDate(expense?.date ?? today);
+    setCategory(expense?.category ?? categories[0].name);
+    setConfirming(false);
   }, [visible, expense]);
 
   const parsedAmount = parseAmount(amount, fmt.decimal);
   const isoDate = normalizeDigits(date);
-  const canSave = desc.trim() && Number.isFinite(parsedAmount) && parsedAmount > 0 && isISODate(isoDate);
+  const canSave = !!desc.trim() && Number.isFinite(parsedAmount) && parsedAmount > 0 && isISODate(isoDate);
 
   const save = () => {
-    if (!canSave) return;
-    onSave({
-      ...(expense ?? { id: Date.now().toString() }),
-      desc: desc.trim(),
-      amount: parsedAmount,
-      category,
-      date: isoDate,
-    });
+    if (canSave) onSave({ desc: desc.trim(), amount: parsedAmount, category, date: isoDate });
   };
 
+  if (confirming) {
+    return (
+      <Sheet
+        visible={visible}
+        title={s.deleteExpenseTitle}
+        confirm
+        onClose={onClose}
+        actions={[
+          { label: s.cancel, onPress: onClose },
+          { label: s.deleteExpense, onPress: () => onDelete(expense.id), variant: 'danger' },
+        ]}
+        ui={ui}
+      >
+        <Text style={styles.body}>{s.deleteExpenseConfirm.replace('{name}', () => expense.desc)}</Text>
+      </Sheet>
+    );
+  }
+
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalBg}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={s.cancel} />
-        <View style={[styles.sheet, styles.sheetTall]}>
-          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            <SheetHeader title={editing ? s.editExpense : s.newExpense} onClose={onClose} ui={ui} />
-
-            <View style={styles.amountRow}>
-              <Text style={styles.amountCurrency}>{fmt.currencySymbol}</Text>
-              <TextInput
-                style={styles.amountInput}
-                placeholder="0.00"
-                placeholderTextColor={t.ink3}
-                value={amount}
-                onChangeText={setAmount}
-                accessibilityLabel={s.amount}
-                maxLength={maxLength.amount}
-                keyboardType="decimal-pad"
-                autoFocus={!editing}
-              />
-            </View>
-
-            <Text style={styles.fieldLabel}>{s.description}</Text>
-            <TextInput
-              style={styles.input}
-              placeholder={s.descPlaceholder}
-              placeholderTextColor={t.ink3}
-              value={desc}
-              onChangeText={setDesc}
-              accessibilityLabel={s.description}
-              maxLength={maxLength.text}
-            />
-
-            <Text style={styles.fieldLabel}>{s.date}</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor={t.ink3}
-              value={date}
-              onChangeText={setDate}
-              accessibilityLabel={s.date}
-              maxLength={maxLength.date}
-            />
-
-            <CategoryPicker value={category} onChange={setCategory} ui={ui} />
-
-            <View style={styles.sheetActions}>
-              <PrimaryButton
-                label={editing ? s.saveChanges : s.addExpense}
-                onPress={save}
-                disabled={!canSave}
-                ui={ui}
-              />
-              {editing ? (
-                <View style={styles.sheetSecondary}>
-                  <Pressable onPress={() => onDelete(expense.id)} style={styles.textBtn} accessibilityRole="button">
-                    <Text style={styles.dangerBtnText}>{s.deleteExpense}</Text>
-                  </Pressable>
-                </View>
-              ) : null}
-            </View>
-          </ScrollView>
+    <Sheet
+      visible={visible}
+      title={editing ? s.editExpense : s.newExpense}
+      onClose={onClose}
+      actions={[
+        { label: s.cancel, onPress: onClose },
+        { label: editing ? s.saveChanges : s.addExpense, onPress: save, disabled: !canSave, variant: 'primary' },
+      ]}
+      ui={ui}
+    >
+      <TextField
+        label={`${s.amount} (${fmt.currencySymbol})`}
+        placeholder={fmt.amountPlaceholder}
+        value={amount}
+        onChangeText={setAmount}
+        maxLength={maxLength.amount}
+        inputMode="decimal"
+        autoFocus={!editing}
+        ui={ui}
+      />
+      <TextField label={s.description} placeholder={s.descPlaceholder} value={desc} onChangeText={setDesc} maxLength={maxLength.text} ui={ui} />
+      <View style={styles.fieldRow}>
+        <DateField label={s.date} value={date} onChangeText={setDate} style={styles.fieldHalf} ui={ui} />
+        <Select
+          label={s.category}
+          options={categories.map(c => ({ value: c.name, label: s.categories[c.name] }))}
+          value={category}
+          onChange={setCategory}
+          style={styles.fieldHalf}
+          ui={ui}
+        />
+      </View>
+      {canSave ? null : <Text style={styles.help}>{s.fillToSave}</Text>}
+      {editing ? (
+        <View style={styles.sheetActions}>
+          <Button label={s.deleteExpense} onPress={() => setConfirming(true)} ui={ui} />
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+      ) : null}
+    </Sheet>
   );
 }

@@ -1,71 +1,61 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
-import {
-  AppState,
-  StyleSheet,
-  Text,
-  View,
-  FlatList,
-  Platform,
-  ScrollView,
-  Modal,
-  Pressable,
-  useColorScheme,
-  useWindowDimensions,
-} from 'react-native';
+import { AppState, FlatList, Platform, Text, View, useWindowDimensions } from 'react-native';
+import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
-// Per-weight imports, so only the five weights in use are bundled.
-import { Archivo_400Regular } from '@expo-google-fonts/archivo/400Regular';
-import { Archivo_500Medium } from '@expo-google-fonts/archivo/500Medium';
-import { Archivo_600SemiBold } from '@expo-google-fonts/archivo/600SemiBold';
-import { Archivo_700Bold } from '@expo-google-fonts/archivo/700Bold';
-import { Archivo_800ExtraBold } from '@expo-google-fonts/archivo/800ExtraBold';
-import {
-  languages,
-  languageByCode,
-  strings,
-  detectLanguage,
-  isLanguage,
-  makeFormatters,
-  allowsLetterSpacing,
-  normalizeDigits,
-} from './i18n';
-import { themes, makeStyles } from './theme';
+// Per-weight imports, so only the four weights in use are bundled.
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
+import { languages, languageByCode, strings, detectLanguage, isLanguage, makeFormatters, allowsLetterSpacing, normalizeDigits } from './i18n';
+import { EXPANDED, MEDIUM, colors, makeStyles } from './theme';
 import { localToday } from './dates';
 import { postCharges } from './subscriptions';
 import { loadState, saveState } from './storage';
 import { filterExpenses } from './insights';
-import OverviewView, { ExpenseRow } from './OverviewView';
+import OverviewView, { ExpenseRow, FIRST_ROWS, noFilter } from './OverviewView';
 import HistoryView from './HistoryView';
 import SubscriptionsView from './SubscriptionsView';
 import ExpenseSheet from './ExpenseSheet';
 import SubscriptionSheet from './SubscriptionSheet';
-import { PrimaryButton, SheetHeader } from './controls';
-import { CheckIcon, GlobeIcon, PlusIcon } from './icons';
+import { Button } from './controls';
+import { LanguageSelect } from './fields';
+import { APP_NAME, Tabbar, Topbar } from './Navigation';
 
 // Keep the splash screen up until saved data has loaded.
 SplashScreen.preventAutoHideAsync();
 
-const noFilter = { category: 'All', date: '' };
+// Fingers need bigger targets than pointers do.
+const touch = Platform.OS !== 'web' || !!globalThis.matchMedia?.('(pointer: coarse)').matches;
+
+// One focus ring for every control on the web.
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  const style = document.createElement('style');
+  style.textContent = `:focus-visible{outline:2px solid ${colors.selected}!important;outline-offset:2px}`;
+  document.head.append(style);
+}
+
 const noRows = [];
 const keyOf = item => item.id;
 
-const tabs = ['overview', 'history', 'subscriptions'];
+const languageOptions = languages.map(l => ({ value: l.code, label: l.name }));
 
 export default function App() {
-  const scheme = useColorScheme();
-  const t = themes[scheme === 'dark' ? 'dark' : 'light'];
+  return (
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <ExpenseApp />
+    </SafeAreaProvider>
+  );
+}
+
+function ExpenseApp() {
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  // Wide screens (tablets, desktop web) get the header action and two-column sections.
-  const wide = width >= 900;
-  const [fontsLoaded, fontError] = useFonts({
-    Archivo_400Regular,
-    Archivo_500Medium,
-    Archivo_600SemiBold,
-    Archivo_700Bold,
-    Archivo_800ExtraBold,
-  });
+  const wide = width >= MEDIUM;
+  const expanded = width >= EXPANDED;
+  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
   // A font that fails to load falls back to the system face rather than blocking the app.
   const fontsSettled = fontsLoaded || !!fontError;
   const [lang, setLang] = useState(detectLanguage);
@@ -75,16 +65,15 @@ export default function App() {
   const s = useMemo(() => ({ ...strings.en, ...strings[lang] }), [lang]);
   const fmt = useMemo(() => makeFormatters(lang), [lang]);
   const styles = useMemo(
-    () => makeStyles(t, { rtl, letterSpacing: allowsLetterSpacing(lang), wide, fonts: fontsLoaded }),
-    [t, rtl, lang, wide, fontsLoaded],
+    () => makeStyles({ rtl, letterSpacing: allowsLetterSpacing(lang), wide, expanded, touch, fonts: fontsLoaded }),
+    [rtl, lang, wide, expanded, fontsLoaded],
   );
-  const ui = useMemo(() => ({ s, fmt, styles, t, wide }), [s, fmt, styles, t, wide]);
+  const ui = useMemo(() => ({ s, fmt, styles, wide, insets }), [s, fmt, styles, wide, insets]);
 
   const [loaded, setLoaded] = useState(false);
   const writable = useRef(false);
   const [today, setToday] = useState(localToday);
   const [tab, setTab] = useState('overview');
-  const [langPickerVisible, setLangPickerVisible] = useState(false);
   const [expenses, setExpenses] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
   const [filter, setFilter] = useState(noFilter);
@@ -113,16 +102,16 @@ export default function App() {
     saveState({ expenses, subscriptions, lang: pickedLang }).catch(e => console.warn('Could not save data', e));
   }, [loaded, expenses, subscriptions, pickedLang]);
 
-  // On web, match the page around the app to it: language for screen readers, tab title,
-  // and colors for scrollbars and overscroll.
+  // On web, match the page around the app to it: language for screen readers, tab title, and
+  // colors for scrollbars and overscroll.
   useEffect(() => {
     if (Platform.OS !== 'web') return;
-    document.title = s.expenses;
+    document.title = APP_NAME;
     const { documentElement: root, body } = document;
     root.lang = lang;
-    root.style.colorScheme = scheme === 'dark' ? 'dark' : 'light';
-    body.style.backgroundColor = t.paper;
-  }, [lang, s, scheme, t]);
+    root.style.colorScheme = 'light';
+    body.style.backgroundColor = colors.canvas;
+  }, [lang]);
 
   // Add subscription charges as they come due.
   useEffect(() => {
@@ -142,6 +131,14 @@ export default function App() {
     return () => listener.remove();
   }, []);
 
+  const pickLanguage = code => { setLang(code); setPickedLang(code); };
+
+  const navigate = key => {
+    if (key === tab) return;
+    setTab(key);
+    setFilter(noFilter);
+  };
+
   // Stable callbacks, so opening a sheet doesn't re-render the memoized views behind it.
   const openExpense = useCallback(expense => setExpenseSheet({ visible: true, expense }), []);
   const openSubscription = useCallback(subscription => setSubSheet({ visible: true, subscription }), []);
@@ -149,9 +146,12 @@ export default function App() {
   const closeExpense = () => setExpenseSheet(prev => ({ ...prev, visible: false }));
   const closeSubscription = () => setSubSheet(prev => ({ ...prev, visible: false }));
 
-  const saveExpense = expense => {
+  const saveExpense = entry => {
+    const id = expenseSheet.expense?.id;
     setExpenses(prev =>
-      prev.some(e => e.id === expense.id) ? prev.map(e => (e.id === expense.id ? expense : e)) : [...prev, expense],
+      id !== undefined
+        ? prev.map(e => (e.id === id ? { ...e, ...entry } : e))
+        : [...prev, { id: Date.now().toString(), ...entry }],
     );
     closeExpense();
   };
@@ -168,7 +168,6 @@ export default function App() {
     );
     closeSubscription();
   };
-
   // Ending keeps the charges already added; deleting removes them too.
   const endSubscription = id => {
     setSubscriptions(prev => prev.filter(x => x.id !== id));
@@ -180,109 +179,61 @@ export default function App() {
     closeSubscription();
   };
 
-  const onOverview = tab === 'overview';
-  const onSubscriptionsTab = tab === 'subscriptions';
-  const addLabel = onSubscriptionsTab ? s.addSubscription : s.addExpense;
-  const onAdd = useCallback(
-    () => (onSubscriptionsTab ? openSubscription(null) : openExpense(null)),
-    [onSubscriptionsTab, openSubscription, openExpense],
-  );
-
   const rows = useMemo(
     () => filterExpenses(expenses, filter.category, normalizeDigits(filter.date)),
-    [expenses, filter],
+    [expenses, filter.category, filter.date],
   );
-  const renderRow = useCallback(({ item }) => <ExpenseRow item={item} onEdit={openExpense} ui={ui} />, [openExpense, ui]);
-
-  const header = useMemo(() => (
-    <>
-      <View style={styles.header}>
-        <View style={styles.headerTitleBox}>
-          {wide ? <Text style={styles.title} accessibilityRole="header">{s.expenses}</Text> : null}
-          <Text style={styles.eyebrow}>{fmt.longDate(new Date())}</Text>
-          {wide ? null : <Text style={styles.title} accessibilityRole="header">{s.expenses}</Text>}
-        </View>
-        <View style={styles.headerActions}>
-          <Pressable
-            onPress={() => setLangPickerVisible(true)}
-            style={styles.langBtn}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={`${s.language}: ${languageByCode[lang].name}`}
-          >
-            <GlobeIcon color={t.ink} />
-            <Text style={styles.langBtnText}>{wide ? languageByCode[lang].name : lang.toUpperCase()}</Text>
-          </Pressable>
-          {wide ? (
-            <PrimaryButton
-              label={addLabel}
-              onPress={onAdd}
-              icon={<PlusIcon color={t.onBlue} />}
-              style={styles.primaryBtnHeader}
-              ui={ui}
-            />
-          ) : null}
-        </View>
-      </View>
-
-      <View style={styles.tabs} accessibilityRole="tablist">
-        {tabs.map(key => {
-          const active = tab === key;
-          return (
-            <Pressable
-              key={key}
-              onPress={() => {
-                if (active) return;
-                setTab(key);
-                setFilter(noFilter);
-              }}
-              style={[styles.tab, active && styles.tabActive]}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-            >
-              <Text style={[styles.tabText, active && styles.tabTextActive]} numberOfLines={1}>
-                {s[key]}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    </>
-  ), [ui, lang, tab, today, addLabel, onAdd]);
+  const onOverview = tab === 'overview';
+  const more = useMemo(() => (onOverview && filter.showAll ? rows.slice(FIRST_ROWS) : noRows), [onOverview, filter.showAll, rows]);
+  const renderRow = useCallback(
+    ({ item, index }) => <ExpenseRow item={item} last={index === more.length - 1} onEdit={openExpense} ui={ui} />,
+    [more.length, openExpense, ui],
+  );
 
   if (!loaded || !fontsSettled) return null;
 
+  const onSubscriptionsTab = tab === 'subscriptions';
+  const add = {
+    variant: 'primary',
+    label: onSubscriptionsTab ? s.addSubscription : s.addExpense,
+    onPress: () => (onSubscriptionsTab ? openSubscription(null) : openExpense(null)),
+    ui,
+  };
+
   return (
     <View style={styles.screen}>
-      <View style={styles.topBar} />
-      {/* One list for every tab, so the header keeps keyboard focus when the tab changes. Only
-          the expense rows near the screen are mounted. */}
+      <Topbar current={tab} onNavigate={navigate} ui={ui}>
+        <LanguageSelect label={s.language} options={languageOptions} value={lang} onChange={pickLanguage} ui={ui} />
+      </Topbar>
+
+      {/* Keyed by page, so each one opens at its top. After "Show all", only the expense rows
+          near the screen are mounted. */}
       <FlatList
-        data={onOverview ? rows : noRows}
+        key={tab}
+        data={more}
         keyExtractor={keyOf}
         renderItem={renderRow}
+        ListHeaderComponentStyle={styles.page}
         ListHeaderComponent={
           <>
-            {header}
+            <View style={styles.pageHeader}>
+              <View style={{ flexShrink: 1 }}>
+                <Text style={styles.pageTitle} role="heading" aria-level={1}>{s[tab]}</Text>
+                <Text style={styles.pageDate}>{fmt.longDate(new Date())}</Text>
+              </View>
+              {wide ? <Button {...add} /> : null}
+            </View>
+
             {onOverview && (
-              <OverviewView expenses={expenses} filter={filter} onFilter={setFilter} hasRows={rows.length > 0} ui={ui} />
+              <OverviewView expenses={expenses} rows={rows} filter={filter} onFilter={setFilter} onEdit={openExpense} ui={ui} />
             )}
-            {tab === 'history' && (
-              <HistoryView expenses={expenses} subscriptions={subscriptions} today={today} ui={ui} />
-            )}
+            {tab === 'history' && <HistoryView expenses={expenses} subscriptions={subscriptions} today={today} ui={ui} />}
             {onSubscriptionsTab && (
               <SubscriptionsView subscriptions={subscriptions} today={today} onEdit={openSubscription} ui={ui} />
             )}
           </>
         }
-        ListEmptyComponent={
-          onOverview ? (
-            <View style={styles.emptyState}>
-              <Text style={styles.emptyTitle}>{s.noExpenses}</Text>
-              <Text style={styles.emptyText}>{s.tapToAdd}</Text>
-            </View>
-          ) : null
-        }
+        style={styles.scroll}
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
         initialNumToRender={12}
@@ -290,24 +241,24 @@ export default function App() {
       />
 
       {wide ? null : (
-        <View style={styles.bottomBar}>
-          <PrimaryButton label={addLabel} onPress={onAdd} icon={<PlusIcon color={t.onBlue} />} ui={ui} />
-        </View>
+        <>
+          <View style={styles.footerAction}>
+            <Button {...add} size="lg" block />
+          </View>
+          <Tabbar current={tab} onNavigate={navigate} ui={ui} />
+        </>
       )}
 
       <ExpenseSheet
-        visible={expenseSheet.visible}
-        expense={expenseSheet.expense}
+        {...expenseSheet}
         today={today}
         onSave={saveExpense}
         onDelete={deleteExpense}
         onClose={closeExpense}
         ui={ui}
       />
-
       <SubscriptionSheet
-        visible={subSheet.visible}
-        subscription={subSheet.subscription}
+        {...subSheet}
         today={today}
         onSave={saveSubscription}
         onEnd={endSubscription}
@@ -316,42 +267,7 @@ export default function App() {
         ui={ui}
       />
 
-      <Modal
-        visible={langPickerVisible}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setLangPickerVisible(false)}
-      >
-        <View style={styles.modalBg}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setLangPickerVisible(false)}
-            accessibilityLabel={s.cancel}
-          />
-          <View style={styles.sheet}>
-            <SheetHeader title={s.language} onClose={() => setLangPickerVisible(false)} ui={ui} />
-            <ScrollView style={styles.langList}>
-              {languages.map(l => {
-                const active = l.code === lang;
-                return (
-                  <Pressable
-                    key={l.code}
-                    onPress={() => { setLang(l.code); setPickedLang(l.code); setLangPickerVisible(false); }}
-                    style={[styles.langRow, active && styles.langRowActive]}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: active }}
-                  >
-                    <Text style={[styles.langName, active && styles.langNameActive]}>{l.name}</Text>
-                    {active ? <CheckIcon color={t.blue} /> : null}
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style="dark" />
     </View>
   );
 }
