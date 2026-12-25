@@ -32,12 +32,19 @@ jobs:
       - name: Run tests
         run: npm test
 
+      # Expo's cloud builds are limited per month, so pull requests only check that the app bundles.
+      - name: Bundle the app
+        if: github.event_name == 'pull_request'
+        run: npx expo export --platform all
+
       - name: Set up EAS CLI
+        if: github.event_name == 'push'
         uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
         with:
           eas-version: 26.0.0
 
       - name: Build Android app
+        if: github.event_name == 'push'
         run: eas build --platform android --non-interactive
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
